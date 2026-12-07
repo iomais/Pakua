@@ -49,6 +49,56 @@ fn eta_short(rec: &DownloadRecord, speed: Option<f64>) -> String {
     }
 }
 
+/// Where a download's bytes come from: the host of the address the file was
+/// finally served from, and the two-letter country its own domain ends in, if
+/// it ends in one. A generic ending (`.com`, `.net`, `.io`) names no country,
+/// so nothing is claimed there.
+fn server_of(rec: &DownloadRecord) -> (String, Option<&'static str>) {
+    const GENERIC: [&str; 16] = [
+        "com", "net", "org", "edu", "gov", "int", "mil", "info", "biz", "io", "co", "me", "tv", "ai",
+        "app", "dev",
+    ];
+    let url = rec.final_url.as_deref().unwrap_or(&rec.url);
+    let rest = url.split("://").nth(1).unwrap_or(url);
+    let authority = rest.split(['/', '?', '#']).next().unwrap_or(rest);
+    let authority = authority.rsplit('@').next().unwrap_or(authority);
+    let host = authority.split(':').next().unwrap_or(authority);
+    let host = host.trim_end_matches('.').to_ascii_lowercase();
+    if host.is_empty() || host.parse::<std::net::IpAddr>().is_ok() {
+        return (host, None);
+    }
+    let country = match host.rsplit('.').next() {
+        Some(tld) if tld.len() == 2 && tld.bytes().all(|b| b.is_ascii_alphabetic()) && !GENERIC.contains(&tld) => {
+            let upper: String = tld.to_ascii_uppercase();
+            match upper.as_str() {
+                "EG" => Some("EG"),
+                "SA" => Some("SA"),
+                "AE" => Some("AE"),
+                "DE" => Some("DE"),
+                "FR" => Some("FR"),
+                "GB" | "UK" => Some("GB"),
+                "US" => Some("US"),
+                "NL" => Some("NL"),
+                "TR" => Some("TR"),
+                "IN" => Some("IN"),
+                "JP" => Some("JP"),
+                "CN" => Some("CN"),
+                "RU" => Some("RU"),
+                "BR" => Some("BR"),
+                "CA" => Some("CA"),
+                "AU" => Some("AU"),
+                "ES" => Some("ES"),
+                "IT" => Some("IT"),
+                "PL" => Some("PL"),
+                "SE" => Some("SE"),
+                _ => None,
+            }
+        }
+        _ => None,
+    };
+    (host, country)
+}
+
 fn hex(v: u32) -> Color32 {
     Color32::from_rgb((v >> 16) as u8, (v >> 8) as u8, v as u8)
 }
@@ -175,17 +225,24 @@ pub fn paint(
     row("Transfer rate", &speed.map(model::fmt_speed).unwrap_or_else(|| "—".into()), pal.text);
     row("Time left", &eta_short(rec, speed), pal.text);
     row("Resume capability", if rec.total_size.is_some() { "Yes" } else { "No" }, pal.text);
-    // the server line, with its little computer glyph
+    // the server line: the host the bytes come from, with the country that
+    // host's own domain names when it names one
     text_at(ctx, p, Pos2::new(label_x, y), "Server", met.font_ui, pal.text, false);
-    let pc = Rect::from_min_size(Pos2::new(value_x, y), Vec2::new(14.0, 12.0));
-    p.rect_filled(pc, CornerRadius::same(1), Color32::from_rgb(0xd8, 0xdc, 0xe4));
-    p.rect_stroke(pc, CornerRadius::same(1), Stroke::new(1.0, Color32::from_rgb(0x8a, 0x90, 0x9a)), StrokeKind::Middle);
-    p.rect_filled(
-        Rect::from_min_size(Pos2::new(pc.left() + 3.0, pc.top() + 3.0), Vec2::new(8.0, 5.0)),
-        CornerRadius::ZERO,
-        Color32::from_rgb(0x2f, 0x6f, 0xd0),
-    );
-    text_at(ctx, p, Pos2::new(value_x + 20.0, y), "this computer  •  about 1 ms (near)", met.font_ui, pal.text, false);
+    let (host, country) = server_of(rec);
+    let badge = Rect::from_min_size(Pos2::new(value_x, y - 1.0), Vec2::new(16.0, 12.0));
+    if let Some(code) = country {
+        p.rect_filled(badge, CornerRadius::same(2), Color32::from_rgb(0x2f, 0x6f, 0xd0));
+        let g = galley(ctx, code, met.font_small, false);
+        p.galley(
+            Pos2::new(badge.center().x - g.size().x * 0.5, badge.center().y - g.size().y * 0.5),
+            g,
+            Color32::WHITE,
+        );
+    } else {
+        crate::icons::msym::draw(p, badge.shrink(1.0), "language", Color32::from_rgb(0x6b, 0x72, 0x80));
+    }
+    let shown = if host.is_empty() { "this computer".to_string() } else { host };
+    text_at(ctx, p, Pos2::new(badge.right() + 6.0, y), &shown, met.font_ui, pal.text, false);
 
     // ---- the thin progress bar ----
     let bar = Rect::from_min_max(Pos2::new(r.left() + 24.0, top + 182.0), Pos2::new(r.right() - 24.0, top + 192.0));

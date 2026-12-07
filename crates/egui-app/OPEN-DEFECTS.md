@@ -38,6 +38,46 @@ an older install's shortcuts and registry entries, and the migration path that
 reads the old data folder once.
 
 
+## Defects he reported on v0.1.11, and where each one stands
+
+Fixed in the tree, each one checked on a rendered window unless it says otherwise:
+
+- The progress window's three tabs did not switch. They do now: a click on
+  "Download status", "Speed Limiter" or "Options on completion" changes the
+  page, and each page shows its own live value (checked by clicking each tab
+  and reading the frame back).
+- The progress window's connections table had a scroll bar that was only
+  painted. It is real now: the thumb is as long as the visible part of the
+  table, it can be dragged, and the wheel over the table moves it (checked by
+  dragging the thumb: rows 1-6 became rows 7-12 and the thumb reached the
+  bottom).
+- The Server row printed "this computer  •  about 1 ms (near)". It now prints
+  the host the file is actually served from, with a country badge taken from
+  that host's own domain ending when the domain names a country (checked:
+  `speed.hetzner.de` shows DE and the host name). A domain with a generic
+  ending (`.com`, `.net`, `.io` and the like) names no country, so that row
+  shows a globe and claims nothing. A true flag from the server's address
+  would need an address-to-country lookup at run time, which this build does
+  not do.
+- "Add to browser…" did not copy the path. The path is written to the
+  clipboard before the dialog appears.
+- Options, Save to: the folder box was read-only and Browse only showed a
+  message. The box takes typing, Browse opens the system folder picker, and the
+  value is written into A's own setting.
+- Add URL has a Save to row, and the folder is created if it does not exist.
+- Minimize to the notification area leaves the program's own icon in the
+  notification area and a double click brings the window back. This one is
+  Windows-only and has never been run on Windows: it is compiled for that
+  target but not exercised. Nothing else in the list is in that position.
+- The Add URL dialog's OK sometimes did not start a download. Not reproduced
+  here; it needs his `pakua-diag.log` from a run where it happened.
+
+Still open:
+- The tray icon has no right-click menu ("Open", "Exit"): only the double
+  click is wired.
+- The Android tree is renamed (package `com.pakua.download`) but never built:
+  no Android SDK or Gradle here, and CI does not build it.
+
 ## Defects he reported on v0.1.9, and where each one stands
 
 Fixed and shipped in v0.1.11:
