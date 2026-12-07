@@ -19,3 +19,4 @@ pub mod options;
 pub mod progress;
 pub mod sched;
 pub mod theme;
+pub mod tray;

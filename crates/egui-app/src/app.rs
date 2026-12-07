@@ -485,7 +485,11 @@ impl Skin {
                 self.sort = if self.sort.0 == col { (col, !self.sort.1) } else { (col, true) };
             }
             Hot::CapBar => {}
-            Hot::CapMin => ctx.send_viewport_cmd(egui::ViewportCommand::Minimized(true)),
+            Hot::CapMin => {
+                if !crate::tray::to_tray(ctx) {
+                    ctx.send_viewport_cmd(egui::ViewportCommand::Minimized(true));
+                }
+            }
             Hot::CapMax => toggle_maximized(ctx),
             Hot::CapClose => ctx.send_viewport_cmd(egui::ViewportCommand::Close),
             _ => {}
@@ -1036,6 +1040,10 @@ impl Skin {
                         crate::options::Act::GenCheck(i) => {
                             if let Some(v) = st.gen.get_mut(i) {
                                 *v = !*v;
+                                if i == 5 {
+                                    // "Minimize to the notification area"
+                                    crate::tray::set_option(*v);
+                                }
                             }
                         }
                         crate::options::Act::BrowserCheck(i) => {
@@ -1950,6 +1958,10 @@ impl Skin {
 impl eframe::App for Skin {
     fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
         let ctx = ui.ctx().clone();
+        // a double click on the notification-area icon brings the window back
+        if self.opts.window == Win::Main {
+            crate::tray::poll_restore(&ctx);
+        }
         let painter = ui.painter().clone();
         let full = ui.max_rect();
         // the painted title bar has to behave like one in this window too: a
@@ -2222,7 +2234,11 @@ pub fn caption_act(ctx: &egui::Context, bar: Rect) -> Option<usize> {
 /// Do what a caption button means, on THIS viewport.
 pub fn caption_command(ctx: &egui::Context, which: usize) {
     match which {
-        0 => ctx.send_viewport_cmd(egui::ViewportCommand::Minimized(true)),
+        0 => {
+            if !crate::tray::to_tray(ctx) {
+                ctx.send_viewport_cmd(egui::ViewportCommand::Minimized(true));
+            }
+        }
         1 => toggle_maximized(ctx),
         _ => ctx.send_viewport_cmd(egui::ViewportCommand::Close),
     }
