@@ -1,64 +1,152 @@
+<div dir="rtl">
+
 <div align="center">
 
 # Pakua
 
-A download manager for Windows, written in Rust.
+**مدير تحميل لويندوز وأندرويد، بمحرك مكتوب بلغة Rust**
+
+[⬇️ تحميل أحدث إصدار](https://github.com/iomais/pakua-download/releases/latest) · [▶️ يوتيوب](https://www.youtube.com/@Pakua-Tech) · [فيسبوك](https://www.facebook.com/profile.php?id=61558130707674)
 
 </div>
 
 ---
 
-## What it does
+## 📖 نبذة
 
-Pakua takes a link, splits the file across several connections, and writes it to
-your disk. If the connection drops, it picks the file up where it stopped.
+يقسّم Pakua الملف على عدة اتصالات لتسريع التحميل، ويستأنف من حيث توقف إذا انقطع الاتصال، ويتعامل مع الملفات المباشرة وصفحات الفيديو والتورنت من مكان واحد.
 
-- Several connections per file, with the progress of each one drawn in the
-  download window.
-- Queues, so a long list of files runs in the order you want.
-- A scheduler for downloads you want to start later.
-- A browser add-in for Chrome, Edge and Brave: a link you click in the browser
-  lands in Pakua instead of the browser's own downloader.
-- Video pages: a page with a video is resolved into the qualities you can pick
-  from, and the chosen one is downloaded and joined.
-- Twelve settings pages: General, File types, Save to, Downloads, Connection,
-  Proxy / Socks, Sites Logins, Accounts, Sounds, Regional, Archives, Remote.
+## ✨ المميزات
 
-## Install
+### التحميل
+- تحميل متعدد الاتصالات مع تقسيم ديناميكي، واستئناف وإعادة محاولة.
+- روابط HTTP وHTTPS وFTP وFTPS.
+- ملفات `.torrent` وروابط Magnet.
+- بث HLS ‏(`.m3u8`) بما فيه المشفّر بـ AES-128. المحتوى المحمي بـ DRM غير مدعوم.
 
-Two ways, both from the [Releases](../../releases/latest) page:
+### الفيديو
+- اختيار الجودة حتى 4K حسب المتاح في المصدر.
+- تحميل الصوت فقط (MP3 أو M4A).
+- تحميل قوائم التشغيل كلها أو فيديوهات مختارة منها.
+- تحميل **جزء محدد** من فيديو بتحديد البداية والنهاية.
+- تحميل الترجمات باللغات التي تختارها.
 
-- `PakuaSetup.exe` installs the program and the browser helper.
-- `pakua.exe` runs without installing. Keep `pakua-host.exe` next to it if you
-  want the browser add-in to work.
+### التنظيم والأتمتة
+- قوائم انتظار وجدولة للتحميلات.
+- تصنيف تلقائي: مضغوطة، مستندات، موسيقى، برامج، فيديو، صور، وعام.
+- تحميل دفعات من الروابط.
+- مستكشف المواقع (Site Grabber) لجمع الملفات من موقع.
+- محدد للسرعة.
+- بعد انتهاء التحميل: إغلاق البرنامج، أو السكون، أو الإسبات، أو إيقاف الجهاز.
+- التحقق من الملف بـ SHA-256، وفحصه ببرنامج مكافحة فيروسات تختاره.
 
-Windows 10 or 11, 64-bit.
+## 📱 تطبيق أندرويد
 
-## The browser add-in
+- متصفح داخلي بحجب للإعلانات، وعدة صفحات، وتصفح خفي، وسجل ومفضلة.
+- نافذة عائمة للتحميل عند مشاركة رابط من أي تطبيق.
+- خيار التحميل عبر Wi-Fi فقط.
+- تحميل منشورات الصور.
+- ثيمات ووضع داكن.
 
-1. Start Pakua.
-2. Menu **Tasks**, then **Add to browser…**. That writes the add-in, copies its
-   folder path and opens your browser's extensions page.
-3. Turn on **Developer mode**, click **Load unpacked**, paste the path and pick
-   the folder. In Chrome and Edge the folder is
-   `%APPDATA%\Pakua\Pakua\data\extension`.
-4. If the add-in asks for a permission the first time you use it, allow it.
+## 💻 المتطلبات
 
-After a program update, if the add-in stops answering, remove it from the
-extensions page and load it again from the folder the new build reports.
+| النظام | الملف |
+|---|---|
+| Windows 10 / 11 ‏(64-bit) | `Pakua-Setup.exe` |
+| Windows 7 SP1 / 8 / 8.1 | `Pakua-Setup-Windows-7-8-8.1.exe` |
+| Android 7.0 فأحدث (ARM) | `Pakua-Android.apk` |
 
-## Where Pakua keeps its files
+## 🚀 التثبيت
 
-- Downloads and settings: `%APPDATA%\Pakua\Pakua\data`
-- Diagnostic log: `pakua-diag.log` in the same folder
+1. افتح [صفحة الإصدارات الرسمية](https://github.com/iomais/pakua-download/releases/latest).
+2. حمّل الملف المناسب لنظامك من الجدول.
+3. شغّله واتبع الخطوات.
 
-## Build from source
+> ⚠️ حمّل Pakua من صفحته الرسمية فقط. يمكنك مطابقة الملف مع `SHA256SUMS.txt` المرفق مع الإصدار.
 
-Needs a Windows machine with the Rust toolchain:
+## 🧩 إضافة المتصفح
 
+تدعم Chrome وEdge وFirefox وOpera وBrave، وترسل التحميلات من المتصفح إلى Pakua.
+
+من داخل البرنامج اختر **Add Pakua to my browser**، ثم اضغط على متصفحك واتبع التعليمات الظاهرة.
+
+## ⌨️ سطر الأوامر
+
+<div dir="ltr">
+
+```text
+Pakua.exe /d <address> [/p <folder>] [/f <file name>] [/a] [/n] [/s]
 ```
-cargo build --release -p pakua --features engine --bins
+
+</div>
+
+| الخيار | الوظيفة |
+|---|---|
+| `/d` | رابط التحميل |
+| `/p` | مجلد الحفظ |
+| `/f` | اسم الملف |
+| `/a` | إضافة إلى قائمة الانتظار دون بدء |
+| `/n` | إضافة مباشرة دون نافذة |
+| `/s` | بدء قائمة الانتظار |
+
+## 🌍 اللغات
+
+العربية، الإنجليزية، الفرنسية، الألمانية، الإسبانية، البرتغالية، التركية، الروسية.
+
+## 🛠️ البناء من المصدر
+
+> هذا القسم للمطورين المصرح لهم. راجع [الرخصة](LICENSE).
+
+**ويندوز:** شغّل `BUILD.bat`. يثبّت أدوات C++ وRust إن لم تكن موجودة، وينتج `dist\Pakua-Setup.exe`.
+
+**أندرويد:** يحتاج Android NDK و`cargo-ndk` وJDK 17 وGradle:
+
+<div dir="ltr">
+
+```bash
+rustup target add aarch64-linux-android armv7-linux-androideabi
+android/build-rust.sh
+gradle -p android assembleDebug
 ```
 
-That produces `pakua.exe` (the program) and `pakua-host.exe` (the browser
-helper). The installer is built with NSIS from `crates/egui-app/installer.nsi`.
+</div>
+
+> يضيف سير العمل `.github/workflows/android.yml` برنامج FFmpeg إلى التطبيق قبل البناء. راجعه للحصول على نسخة كاملة.
+
+## 📁 هيكل المشروع
+
+<div dir="ltr">
+
+```text
+Pakua/
+├── crates/
+│   ├── engine/      # Download engine (Rust)
+│   ├── app/         # Windows desktop app (Slint)
+│   ├── host/        # Browser native messaging helper
+│   ├── android/     # JNI bridge to the engine
+│   └── egui-app/    # Alternative egui interface (prototype)
+├── android/         # Android app (Kotlin, Jetpack Compose)
+├── extension/       # Browser extension
+├── installer/       # Windows installer (Inno Setup)
+└── tools/           # FFmpeg and legacy Windows build scripts
+```
+
+</div>
+
+## ❤️ دعم المشروع
+
+[PayPal](https://www.paypal.com/paypalme/pakua) · [InstaPay](https://ipn.eg/S/pakua/instapay/1pmCQ7)
+
+## 📄 الرخصة
+
+**جميع الحقوق محفوظة © 2026 Pakua.** الاستخدام مجاني على أجهزتك، ولا يجوز نسخ الكود أو إعادة توزيع البرنامج أو تعديله ونشره دون إذن كتابي. التفاصيل في [LICENSE](LICENSE)، ومكونات الطرف الثالث في [THIRD-PARTY-NOTICES.txt](THIRD-PARTY-NOTICES.txt).
+
+---
+
+<div align="center">
+
+برمجة **أحمد عزت**
+
+</div>
+
+</div>
