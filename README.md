@@ -1,119 +1,74 @@
 <div align="center">
 
-# Pakua download manager
+# Pakua
 
-برنامج سطح مكتب لنظام ويندوز، مكتوب بلغة Rust
-
-تطوير **Pakua**
-
-![Windows](https://img.shields.io/badge/Windows-10%20%2C%2011-0078D6?style=flat-square&logo=windows11&logoColor=white)
-![Rust](https://img.shields.io/badge/Made%20with-Rust-B7410E?style=flat-square&logo=rust&logoColor=white)
-![Language](https://img.shields.io/badge/UI-عربي%20%7C%20English-success?style=flat-square)
+A download manager for Windows, written in Rust.
 
 </div>
 
 ---
 
-## 📌 نبذة عن المشروع
+## What it does
 
-**Pakua Download** برنامج لنظام ويندوز كُتب من الصفر بلغة **Rust**، يجلب الملفات من الروابط التي يحددها المستخدم ويحفظها على جهازه.
-يقسّم البرنامج الملف على عدة اتصالات، ويستأنف العمل من حيث توقف إذا انقطع الاتصال. وتدعم واجهته **ثماني لغات**: العربية والإنجليزية والفرنسية والإسبانية والألمانية والبرتغالية والتركية والروسية.
+Pakua takes a link, splits the file across several connections, and writes it to
+your disk. If the connection drops, it picks the file up where it stopped.
 
-> [!IMPORTANT]
-> يتحمّل المستخدم مسؤولية احترام حقوق الملكية وشروط استخدام أي محتوى يتعامل معه من خلال البرنامج.
+- Several connections per file, with the progress of each one drawn in the
+  download window.
+- Queues, so a long list of files runs in the order you want.
+- A scheduler for downloads you want to start later.
+- A browser add-in for Chrome, Edge and Brave: a link you click in the browser
+  lands in Pakua instead of the browser's own downloader.
+- Video pages: a page with a video is resolved into the qualities you can pick
+  from, and the chosen one is downloaded and joined.
+- Twelve settings pages: General, File types, Save to, Downloads, Connection,
+  Proxy / Socks, Sites Logins, Accounts, Sounds, Regional, Archives, Remote.
 
----
+## Install
 
-## ✨ المزايا
+Two ways, both from the [Releases](../../releases/latest) page:
 
-| الميزة | التفاصيل |
-|---|---|
-| 🔀 **اتصالات متعددة** | تقسيم الملف على ما يصل إلى 32 اتصالًا في الوقت نفسه |
-| ⏯️ **الاستئناف** | الإيقاف المؤقت والاستئناف في أي وقت، حتى بعد إغلاق البرنامج |
-| 🌐 **إضافة للمتصفح** | استقبال الملفات من المتصفح، مع خطوات تركيب الإضافة من داخل البرنامج |
-| 🎬 **الفيديو والصوت** | حفظ الفيديو والصوت من الصفحات وقوائم التشغيل مع اختيار الجودة |
-| 🗂️ **تصنيف تلقائي** | وضع كل ملف في المجلد المناسب لنوعه |
-| ⏰ **قوائم انتظار وجدولة** | قوائم انتظار، وتشغيل في موعد محدد، وإيقاف تشغيل الجهاز عند الانتهاء |
-| 🐢 **تحديد السرعة** | حدّ عام للسرعة أو حدّ خاص بكل ملف |
-| 🔎 **Grabber** | جمع الملفات من صفحة كاملة دفعة واحدة |
-| 📋 **القوائم** | إضافة روابط متعددة دفعة واحدة، واستيراد القوائم وتصديرها |
-| 🖱️ **التحديد المتعدد** | باستخدام Ctrl و Shift و Ctrl+A والسحب بالفأرة |
-| 🌍 **ثماني لغات** | العربية، English، Français، Español، Deutsch، Português، Türkçe، Русский |
+- `PakuaSetup.exe` installs the program and the browser helper.
+- `pakua.exe` runs without installing. Keep `pakua-host.exe` next to it if you
+  want the browser add-in to work.
 
----
+Windows 10 or 11, 64-bit.
 
-## 📦 التثبيت
+## The browser add-in
 
-ثبّت البرنامج من **GitHub Releases** في صفحة المشروع.
-يُثبَّت البرنامج للمستخدم الحالي ولا يحتاج إلى صلاحيات المسؤول.
+1. Start Pakua.
+2. Menu **Tasks**, then **Add to browser…**. That writes the add-in, copies its
+   folder path and opens your browser's extensions page.
+3. Turn on **Developer mode**, click **Load unpacked**, paste the path and pick
+   the folder. In Chrome and Edge the folder is
+   `%APPDATA%\Pakua\Pakua\data\extension`.
+4. If the add-in asks for a permission the first time you use it, allow it.
 
-### البناء من الشيفرة المصدرية
+After a program update, if the add-in stops answering, remove it from the
+extensions page and load it again from the folder the new build reports.
 
-شغّل الملف **`BUILD.bat`**، وستجد ملف الإعداد `Pakua-Setup` في مجلد **`dist`**.
+## Where Pakua keeps its files
 
----
+- Downloads and settings: `%APPDATA%\Pakua\Pakua\data`
+- Diagnostic log: `pakua-diag.log` in the same folder
 
-## ⚙️ متطلبات التشغيل
+## Build from source
 
-- **Windows 10 أو Windows 11** (إصدار 64-bit)
-- اتصال بالإنترنت
-
----
-
-## 🔍 سلوك البرنامج واتصالاته
-
-حرصًا على الوضوح، هذه هي المهام التي يؤديها البرنامج تلقائيًا:
-
-| الوظيفة | التفاصيل |
-|---|---|
-| 🔄 **تحديث البرنامج** | عند التشغيل وكل 6 ساعات يقرأ البرنامج ملف `version.json` من GitHub Releases الخاصة بالمشروع. إذا وُجد إصدار جديد، يجلبه من GitHub Releases فقط، ويتحقق من بصمة SHA-256 الخاصة به، ثم يثبّته دون إظهار نوافذ ويعيد تشغيل نفسه. التحديث إلزامي، ويمكن البحث عنه فورًا من قائمة Help ← Check for updates. |
-| 🧰 **الأدوات المساعدة** | يستخدم البرنامج أداتي yt-dlp و FFmpeg (الموجودتين في مجلد `tools`)، ويحدّثهما مرة يوميًا من صفحات إصداراتهما على GitHub. |
-| 🔌 **الاتصال بالإضافة** | يفتح البرنامج منفذًا محليًا على `127.0.0.1` (الافتراضي 9614) لتتواصل معه إضافة المتصفح. هذا المنفذ غير متاح من الشبكة، ويرفض أي طلب لا يأتي من الإضافة. |
-| 🍪 **ملفات تعريف الارتباط** | ترسل الإضافة إلى البرنامج ملفات تعريف الارتباط وعنوان الصفحة الخاصين بالملف المطلوب فقط، لكي تعمل الروابط التي تتطلب تسجيل الدخول. تنتقل هذه البيانات إلى البرنامج على الجهاز نفسه فقط. |
-| 📋 **الحافظة** | يراقب البرنامج الحافظة، وإذا نُسخ رابط لملف يعرض إضافته. يمكن إيقاف ذلك من الإعدادات. |
-| 🚀 **التشغيل مع ويندوز** | خيار اختياري أثناء التثبيت، ويمكن تغييره من الإعدادات. |
-| 💾 **البيانات** | تُحفظ الإعدادات وقائمة الملفات في `%APPDATA%\Pakua\Pakua\data`، ومنها بيانات تسجيل الدخول للمواقع والوكيل (Proxy) إن أدخلها المستخدم، وهي محفوظة نصًا عاديًا دون تشفير. |
-
-البرنامج **لا يجمع ولا يرسل** أي بيانات استخدام أو إحصاءات إلى أي جهة.
-
----
-
-## 🛡️ ملاحظة حول برامج الحماية
-
-البرنامج غير موقّع بشهادة رقمية حتى الآن، لذا قد تُظهر بعض برامج الحماية أو **Windows SmartScreen** تحذيرًا، كما يحدث مع أي برنامج جديد.
-الشيفرة المصدرية كاملة متاحة هنا لمن يرغب في مراجعتها.
-
----
-
-## 🔐 الإبلاغ عن مشكلة أمنية
-
-إذا وجدت مشكلة أمنية في البرنامج، يُرجى الإبلاغ عنها عبر **Issues** في صفحة المشروع.
-
----
-
-## 🗂️ هيكل المشروع
+Needs a Windows machine with the Rust toolchain:
 
 ```
-├─ crates/engine/      المحرك
-├─ crates/app/         البرنامج (واجهة Slint)
-│  ├─ ui/              النوافذ
-│  └─ lang/            ترجمات الواجهة
-├─ extension/          إضافة المتصفح
-└─ BUILD.bat           البناء
+cargo build --release -p pakua --features engine --bins
 ```
 
----
+That produces `pakua.exe` (the program) and `pakua-host.exe` (the browser
+helper). The installer is built with NSIS from `crates/egui-app/installer.nsi`.
 
-## 👨‍💻 المطوّر
+## Licence and credits
 
-**Pakua** — Pakua Tech
+The download engine and the browser add-in come from **Pakua Download**, by
+Pakua (Pakua Tech), and are used here under the terms in [LICENSE](LICENSE).
+This program is a different interface drawn over that engine, and it is not the
+original project and is not published by its author.
 
----
-
-## © حقوق الملكية
-
-**© Pakua Tech – كل الحقوق محفوظة.**
-
-البرنامج وكوده المصدري واسمه وشعاره ملك لـ Pakua Tech (أحمد عزت). ممنوع نسخ الكود أو إعادة توزيع البرنامج أو تغيير اسمه أو نسبته لأي شخص آخر بدون إذن مكتوب. التفاصيل في ملف `LICENSE`.
-
-يستخدم البرنامج مكونات مفتوحة المصدر، وتراخيصها موجودة في ملف `THIRD-PARTY-NOTICES.txt`.
+Open source components and their licences are listed in
+[THIRD-PARTY-NOTICES.txt](THIRD-PARTY-NOTICES.txt).
