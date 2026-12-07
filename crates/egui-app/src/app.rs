@@ -1410,17 +1410,9 @@ impl Skin {
                 g,
                 label_color,
             );
-            if let Some(ax) = arrow {
-                let ar = Rect::from_min_size(
-                    Pos2::new(r.left() + ax - 8.0, btn.top()),
-                    Vec2::new(16.0, btn.height()),
-                );
-                self.hits.push((ar, Hot::TbArrow(i)));
-                if self.hot == Some(Hot::TbArrow(i)) {
-                    p.rect_filled(ar, CornerRadius::same(3), pal.toolbar_hot);
-                }
-                icons::split_arrow(p, ar, pal.toolbar_arrow);
-            }
+            // B's toolbar carries no split arrows, and he asked for them gone:
+            // the button's own click covers the whole cell
+            let _ = arrow;
         }
     }
 
