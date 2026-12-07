@@ -70,7 +70,7 @@ if (-not $env:PAKUA_FFMPEG_SHA256) {
     $relFfmpeg = Join-Path $PSScriptRoot "build-cache\release-ffmpeg.exe"
     New-Item -ItemType Directory -Force (Split-Path $relFfmpeg) | Out-Null
     try {
-        Invoke-WebRequest "https://github.com/iomais/pakua-download/releases/latest/download/ffmpeg.exe" -OutFile $relFfmpeg
+        Invoke-WebRequest "https://github.com/AhmedEzo686/pakua-download/releases/latest/download/ffmpeg.exe" -OutFile $relFfmpeg
         $env:PAKUA_FFMPEG_SHA256 = (Get-FileHash $relFfmpeg -Algorithm SHA256).Hash.ToLower()
         Write-Host "ffmpeg of the release: $env:PAKUA_FFMPEG_SHA256"
     } catch {
@@ -193,7 +193,7 @@ if ((Test-Path $signedXpi) -and ((Get-XpiVersion $signedXpi) -eq $extVersion)) {
     Copy-Item $signedXpi $xpiOut -Force
 } else {
     try {
-        Invoke-WebRequest "https://github.com/iomais/pakua-download/releases/latest/download/pakua-download-firefox.xpi" -OutFile $xpiOut
+        Invoke-WebRequest "https://github.com/AhmedEzo686/pakua-download/releases/latest/download/pakua-download-firefox.xpi" -OutFile $xpiOut
         if ((Get-XpiVersion $xpiOut) -ne $extVersion) { Remove-Item $xpiOut -Force }
     } catch {
         Remove-Item $xpiOut -Force -ErrorAction SilentlyContinue
@@ -270,7 +270,7 @@ if ($iscc) {
         # version.json: the program reads it from the latest GitHub release
         # to update itself (version + SHA-256 of the installer)
         $hash = (Get-FileHash $setup -Algorithm SHA256).Hash.ToLower()
-        $json = "{`n  ""version"": ""$version"",`n  ""url"": ""https://github.com/iomais/pakua-download/releases/download/v$version/Pakua-Setup.exe"",`n  ""sha256"": ""$hash""`n}`n"
+        $json = "{`n  ""version"": ""$version"",`n  ""url"": ""https://github.com/AhmedEzo686/pakua-download/releases/download/v$version/Pakua-Setup.exe"",`n  ""sha256"": ""$hash""`n}`n"
         [IO.File]::WriteAllText((Join-Path $dist "version.json"), $json)
     } else {
         Fail "Could not create the setup. Tip: move this folder out of Desktop/OneDrive (e.g. to C:\Pakua) and run BUILD.bat again."
