@@ -1282,25 +1282,42 @@ impl Skin {
                 }
             });
             self.addurl = st;
+            // A refused address, or no engine behind the dialog, is said in the
+            // dialog and the dialog stays open: pressing OK never closes on
+            // nothing, which is what made it look like a dead button.
+            let mut refused = false;
             if let Some(url) = submit {
                 // A asks before a duplicate goes in, and a duplicate that is
                 // wanted gets a numbered name instead of a second plain row
-                if let Some(l) = &self.live {
-                    let dup = l.find_url(&url);
-                    if !dup || confirm_duplicate() {
-                        let name = if dup { numbered_name(&url, &self.store.records) } else { None };
-                        let to = self.addurl.save_to.trim().to_string();
-                        let dir = if to.is_empty() { None } else { Some(std::path::PathBuf::from(to)) };
-                        l.add_named_to(&url, name, dir);
+                let to = self.addurl.save_to.trim().to_string();
+                let dir = if to.is_empty() { None } else { Some(std::path::PathBuf::from(to)) };
+                let mut said = None;
+                match &self.live {
+                    Some(l) => {
+                        let dup = l.find_url(&url);
+                        if !dup || confirm_duplicate() {
+                            let name = if dup { numbered_name(&url, &self.store.records) } else { None };
+                            if l.add_named_to(&url, name, dir).is_none() {
+                                said = Some("The download engine did not accept this address");
+                            }
+                        }
                     }
+                    None => said = Some("The download engine is not running, so nothing started"),
+                }
+                if let Some(message) = said {
+                    self.addurl.error = Some(message.to_string());
+                    self.addurl.url = url;
+                    refused = true;
                 }
                 // the download window comes back to the front and stays there
                 ctx.send_viewport_cmd(egui::ViewportCommand::Visible(true));
                 ctx.send_viewport_cmd(egui::ViewportCommand::Focus);
                 ctx.request_repaint();
             }
-            if close {
+            if close && !refused {
                 self.addurl_open = false;
+            } else if refused {
+                self.addurl_open = true;
             }
         }
 

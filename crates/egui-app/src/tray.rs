@@ -22,9 +22,16 @@ pub fn option() -> bool {
     OPTION_ON.load(std::sync::atomic::Ordering::SeqCst)
 }
 
+/// Whether a minimize should hide the window into the notification area
+/// instead of the taskbar: the option has to be on, and the platform has to
+/// have a notification area at all.
+pub fn hides_to_tray() -> bool {
+    option() && imp::AVAILABLE
+}
+
 /// True when the program went to the notification area instead of the taskbar.
 pub fn to_tray(ctx: &egui::Context) -> bool {
-    if !option() || !imp::AVAILABLE {
+    if !hides_to_tray() {
         return false;
     }
     imp::add_icon();
@@ -79,6 +86,8 @@ mod imp {
     const TRAY_MESSAGE: u32 = WM_APP + 1;
     const HWND_MESSAGE: isize = -3;
     const TRAY_ID: u32 = 1;
+    /// IDI_APPLICATION, the system's own application icon, as MAKEINTRESOURCE.
+    const IDI_APPLICATION: *const u16 = 32512 as *const u16;
 
     #[repr(C)]
     struct WndClassExW {
@@ -140,6 +149,7 @@ mod imp {
     extern "system" {
         fn Shell_NotifyIconW(message: u32, data: *mut NotifyIconDataW) -> i32;
         fn ExtractIconExW(file: *const u16, index: i32, large: *mut Hicon, small: *mut Hicon, count: u32) -> u32;
+        fn LoadIconW(instance: Hinstance, name: *const u16) -> Hicon;
     }
 
     #[link(name = "user32")]
@@ -304,7 +314,12 @@ mod imp {
                 nid.hwnd = hwnd;
                 nid.flags = NIF_MESSAGE | NIF_ICON | NIF_TIP;
                 nid.callback_message = TRAY_MESSAGE;
-                nid.icon = if large != 0 { large } else { small };
+                let mut icon = if large != 0 { large } else { small };
+                if icon == 0 {
+                    // a build with no icon resource still gets a visible icon
+                    icon = LoadIconW(0, IDI_APPLICATION);
+                }
+                nid.icon = icon;
                 put_tip(&mut nid, "Pakua");
                 Shell_NotifyIconW(NIM_ADD, &mut nid);
                 let mut msg: Msg = std::mem::zeroed();
@@ -335,6 +350,16 @@ mod imp {
     pub fn take_exit() -> bool {
         EXIT.swap(false, Ordering::SeqCst)
     }
+
+    #[cfg(test)]
+    pub fn poke_restore() {
+        RESTORE.store(true, Ordering::SeqCst);
+    }
+
+    #[cfg(test)]
+    pub fn poke_exit() {
+        EXIT.store(true, Ordering::SeqCst);
+    }
 }
 
 #[cfg(not(windows))]
@@ -347,5 +372,47 @@ mod imp {
     }
     pub fn take_exit() -> bool {
         false
+    }
+
+    #[cfg(test)]
+    pub fn poke_restore() {}
+
+    #[cfg(test)]
+    pub fn poke_exit() {}
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_option_off_never_hides_the_window() {
+        set_option(false);
+        assert!(!hides_to_tray());
+        let ctx = egui::Context::default();
+        assert!(!to_tray(&ctx), "with the option off the window must stay in the taskbar");
+        set_option(true);
+    }
+
+    #[test]
+    fn hiding_needs_both_the_option_and_a_tray() {
+        set_option(true);
+        assert_eq!(hides_to_tray(), imp::AVAILABLE);
+    }
+
+    #[test]
+    fn a_restore_is_taken_once() {
+        imp::poke_restore();
+        let ctx = egui::Context::default();
+        poll_restore(&ctx);
+        assert!(!imp::take_restore(), "the restore flag is consumed by the frame that acts on it");
+    }
+
+    #[test]
+    fn the_menu_exit_is_taken_once() {
+        imp::poke_exit();
+        let ctx = egui::Context::default();
+        poll_restore(&ctx);
+        assert!(!imp::take_exit(), "the exit flag is consumed by the frame that acts on it");
     }
 }
