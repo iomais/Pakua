@@ -1,0 +1,1300 @@
+//! The window: Program B's (IDM-classic) chrome, painted over Program A's list.
+//!
+//! Everything is painted by hand at fixed pixel sizes so the geometry matches
+//! B's window: title bar, menu bar, icon toolbar, the Categories tree, the
+//! download list with its funnelled column headers, and the status bar. Every
+//! colour comes from `theme::Palette`, every size from `theme::Metrics`; the
+//! layout numbers below are the only place a pixel offset is written down.
+
+use crate::icons::{self, Tb, TreeIcon};
+use crate::model::{self, DownloadRecord, Origin, Status, Store};
+use crate::theme::{Metrics, Palette};
+use egui::{
+    Align2, Color32, CornerRadius, FontFamily, FontId, Galley, Painter, Pos2, Rect, Stroke, StrokeKind, Vec2,
+};
+use std::path::PathBuf;
+use std::sync::Arc;
+
+// ---- layout (measured from B's published main-window screenshot) ----------
+
+const CAPTION_H: f32 = 30.0;
+const MENUBAR_H: f32 = 18.0;
+const TOOLBAR_H: f32 = 61.0;
+const BODY_GAP: f32 = 11.0;
+const TREE_X: f32 = 8.0;
+const TREE_W: f32 = 142.0;
+const LIST_GAP: f32 = 2.0;
+const SCROLLBAR_H: f32 = 12.0;
+const STATUSBAR_H: f32 = 31.0;
+
+/// The toolbar, left to right: the button, its label, whether it is live, and
+/// the x of the button's centre and of its split arrow (measured from B's
+/// window, so the buttons land on the same pixels).
+const TOOLBAR: &[(Tb, &str, bool, f32, Option<f32>)] = &[
+    (Tb::AddUrl, "Add URL", true, 30.0, None),
+    (Tb::AddTorrent, "Add Torrent", true, 100.0, Some(142.0)),
+    (Tb::Resume, "Resume", false, 181.0, None),
+    (Tb::Stop, "Stop", false, 248.0, None),
+    (Tb::StopAll, "Stop All", false, 313.0, None),
+    (Tb::Delete, "Delete", false, 379.0, None),
+    (Tb::DeleteCompleted, "Delete Completed", true, 462.0, None),
+    (Tb::Options, "Options", true, 543.0, None),
+    (Tb::Scheduler, "Scheduler", true, 610.0, None),
+    (Tb::StartQueue, "Start Queue", true, 679.0, Some(721.0)),
+    (Tb::StopQueue, "Stop Queue", false, 763.0, Some(805.0)),
+];
+
+/// Which of A's commands a menu item stands for, by the label it shows.
+fn cmd_of_label(label: &str) -> Option<crate::commands::Cmd> {
+    use crate::commands::Cmd;
+    Some(match label {
+        "Add URL…" | "New Download…" => Cmd::AddUrl,
+        "Add Torrent…" => Cmd::AddTorrent,
+        "Batch Download…" => Cmd::AddBatch,
+        "Grabber…" => Cmd::Grabber,
+        "Scheduler…" => Cmd::Scheduler,
+        "Import List…" => Cmd::ImportList,
+        "Start" => Cmd::Resume,
+        "Stop" => Cmd::Stop,
+        "Stop All" => Cmd::StopAll,
+        "Start Queue" => Cmd::StartQueue,
+        "Stop Queue" => Cmd::StopQueue,
+        "Delete" => Cmd::Delete,
+        "Delete Completed" => Cmd::DeleteCompleted,
+        "Refresh" => Cmd::Find,
+        "Check for Updates…" => Cmd::CheckUpdate,
+        "About Pakua Download" => Cmd::About,
+        _ => return None,
+    })
+}
+
+/// Which of A's commands each toolbar button stands for.
+fn cmd_of(tb: Tb) -> crate::commands::Cmd {
+    use crate::commands::Cmd;
+    match tb {
+        Tb::AddUrl => Cmd::AddUrl,
+        Tb::AddTorrent => Cmd::AddTorrent,
+        Tb::Resume => Cmd::Resume,
+        Tb::Stop => Cmd::Stop,
+        Tb::StopAll => Cmd::StopAll,
+        Tb::Delete => Cmd::Delete,
+        Tb::DeleteCompleted => Cmd::DeleteCompleted,
+        Tb::Options => Cmd::Options,
+        Tb::Scheduler => Cmd::Scheduler,
+        Tb::StartQueue => Cmd::StartQueue,
+        Tb::StopQueue => Cmd::StopQueue,
+    }
+}
+
+const MENUS: [&str; 5] = ["Tasks", "File", "Downloads", "View", "Help"];
+
+/// What a click can land on.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Hot {
+    Menu(usize),
+    MenuItem(usize),
+    Tb(usize),
+    TbArrow(usize),
+    Tree(usize),
+    TreeClose,
+    Row(usize),
+    Header(usize),
+    CapMin,
+    CapMax,
+    CapClose,
+}
+
+/// Which part of the tree is chosen.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Filter {
+    All,
+    Unfinished,
+    Finished,
+    Queues,
+    Category(usize),
+}
+
+impl Filter {
+    fn keeps(self, r: &DownloadRecord, categories: &[String]) -> bool {
+        match self {
+            Filter::All => true,
+            Filter::Unfinished => r.status.is_unfinished(),
+            Filter::Finished => r.status == Status::Completed,
+            Filter::Queues => r.queue.is_some(),
+            Filter::Category(i) => categories.get(i).is_some_and(|c| *c == r.category),
+        }
+    }
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum Col {
+    Source,
+    Name,
+    Queue,
+    Size,
+    Status,
+    TimeLeft,
+    Rate,
+    LastTry,
+    Added,
+    Description,
+}
+
+/// (column, header, width, funnel glyph, right-aligned)
+const COLS: &[(Col, &str, f32, bool, bool)] = &[
+    (Col::Source, "Source", 66.0, true, false),
+    (Col::Name, "File Name", 149.0, true, false),
+    (Col::Queue, "Q", 19.0, false, false),
+    (Col::Size, "Size", 75.0, true, true),
+    (Col::Status, "Status", 64.0, true, false),
+    (Col::TimeLeft, "Time left", 74.0, true, false),
+    (Col::Rate, "Transfer rate", 94.0, true, false),
+    (Col::LastTry, "Last Try", 64.0, true, false),
+    (Col::Added, "Added", 124.0, true, false),
+    (Col::Description, "Description", 200.0, true, false),
+];
+
+/// Which window the prototype shows.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Win {
+    Main,
+    Progress,
+    AddUrl,
+    Options,
+    Scheduler,
+}
+
+/// What the prototype was asked to do at start-up.
+#[derive(Clone, Debug)]
+pub struct Options {
+    pub window: Win,
+    pub data_dir: Option<PathBuf>,
+    pub sample: PathBuf,
+    /// Save a PNG of the window here and quit (headless run).
+    pub shot: Option<PathBuf>,
+    /// Open this menu for the screenshot (0 = Tasks).
+    pub open_menu: Option<usize>,
+    pub dark: bool,
+}
+
+pub struct Skin {
+    pal: Palette,
+    met: Metrics,
+    store: Store,
+    filter: Filter,
+    sort: (Col, bool),
+    selected: Option<u64>,
+    open_menu: Option<usize>,
+    show_tree: bool,
+    show_statusbar: bool,
+    hits: Vec<(Rect, Hot)>,
+    hot: Option<Hot>,
+    tree_rows: Vec<(String, usize, TreeIcon, Filter, bool, u64)>,
+    hscroll: f32,
+    vscroll: f32,
+    frames: u64,
+    opts: Options,
+    progress_open: Option<u64>,
+    addurl_open: bool,
+    addurl: crate::addurl::AddUrl,
+    options_open: bool,
+    sched_open: bool,
+    last_cmd: Option<crate::commands::Cmd>,
+    live: Option<crate::engine::EngineLink>,
+}
+
+impl Skin {
+    pub fn new(cc: &eframe::CreationContext<'_>, opts: Options) -> Self {
+        let mut met = Metrics::CLASSIC;
+        met.font_ui = 11.5;
+        met.font_ui_bold = 11.5;
+        met.font_small = 11.0;
+        let opts_window_addurl = opts.window == Win::AddUrl;
+        install_fonts(&cc.egui_ctx);
+        // Screenshots are pixel-for-pixel against B's published sizes, so they
+        // stay at 1.0. A real window follows the display: at 125% or 150% the
+        // whole skin scales, which is what B does too.
+        if opts.shot.is_some() {
+            cc.egui_ctx.set_pixels_per_point(1.0);
+        }
+        // On Windows this opens A's real manager; elsewhere it is None and the
+        // mirrored model in model.rs carries the list.
+        let live = crate::engine::EngineLink::open(opts.data_dir.clone());
+        let mut store = Store::load(opts.data_dir.as_deref(), &opts.sample);
+        if let Some(l) = &live {
+            let (recs, sp) = l.snapshot();
+            store.apply_engine(recs, sp, l.dir.clone());
+        }
+        let mut me = Skin {
+            pal: Palette::CLASSIC,
+            met,
+            store,
+            filter: Filter::All,
+            sort: (Col::Added, true),
+            selected: None,
+            open_menu: opts.open_menu,
+            show_tree: true,
+            show_statusbar: true,
+            hits: Vec::new(),
+            hot: None,
+            tree_rows: Vec::new(),
+            hscroll: 0.0,
+            vscroll: 0.0,
+            frames: 0,
+            opts,
+            progress_open: None,
+            addurl_open: opts_window_addurl,
+            options_open: false,
+            sched_open: false,
+            last_cmd: None,
+            live,
+            addurl: crate::addurl::AddUrl {
+                url: "https://releases.ubuntu.com/26.04/ubuntu-26.04-desktop-amd64.iso".into(),
+                ..Default::default()
+            },
+        };
+        me.rebuild_tree();
+        me
+    }
+
+    // ---- data ----
+
+    fn rebuild_tree(&mut self) {
+        let cats = self.store.categories();
+        let count = |f: Filter, cats: &[String]| self.store.records.iter().filter(|r| f.keeps(r, cats)).count();
+        let mut rows = Vec::new();
+        // the counts the reference shows: on the three summary rows only
+        rows.push(("All Downloads".to_string(), 0, TreeIcon::Folder, Filter::All, true, count(Filter::All, &cats) as u64));
+        for (i, c) in cats.iter().enumerate() {
+            rows.push((c.clone(), 1, TreeIcon::Cat(icons::CatIcon::of(c)), Filter::Category(i), false, 0));
+        }
+        rows.push(("Unfinished".into(), 0, TreeIcon::FolderIn, Filter::Unfinished, false, count(Filter::Unfinished, &cats) as u64));
+        rows.push(("Finished".into(), 0, TreeIcon::FolderDone, Filter::Finished, false, count(Filter::Finished, &cats) as u64));
+        rows.push(("Queues".into(), 0, TreeIcon::FolderQueue, Filter::Queues, false, 0));
+        self.tree_rows = rows;
+    }
+
+    fn rows(&self) -> Vec<DownloadRecord> {
+        let cats = self.store.categories();
+        let mut v: Vec<DownloadRecord> = self.store.records.iter().filter(|r| self.filter.keeps(r, &cats)).cloned().collect();
+        let (col, asc) = self.sort;
+        v.sort_by(|a, b| {
+            let o = match col {
+                Col::Source => a.is_web().cmp(&b.is_web()),
+                Col::Name => a.file_name.to_lowercase().cmp(&b.file_name.to_lowercase()),
+                Col::Queue => a.queue.cmp(&b.queue),
+                Col::Size => a.total_size.unwrap_or(0).cmp(&b.total_size.unwrap_or(0)),
+                Col::Status => a.status.label().cmp(b.status.label()),
+                Col::TimeLeft => a.downloaded.cmp(&b.downloaded),
+                Col::Rate => 0.cmp(&0),
+                Col::LastTry => a.last_try.cmp(&b.last_try),
+                Col::Added => a.added_at.cmp(&b.added_at),
+                Col::Description => a.description.cmp(&b.description),
+            };
+            if asc {
+                o
+            } else {
+                o.reverse()
+            }
+        });
+        v
+    }
+
+    fn activate(&mut self, hot: Hot, ctx: &egui::Context) {
+        match hot {
+            Hot::Menu(i) => {
+                self.open_menu = if self.open_menu == Some(i) { None } else { Some(i) };
+            }
+            Hot::MenuItem(i) => {
+                // The View toggles and File > Exit change the window itself;
+                // every other item is one of A's commands and goes through the
+                // same dispatch the toolbar uses.
+                let menu = self.open_menu.unwrap_or(0);
+                let label = menu_items(menu).get(i).map(|it| it.0).unwrap_or("");
+                match label {
+                    "Categories" => self.show_tree = !self.show_tree,
+                    "Status Bar" => self.show_statusbar = !self.show_statusbar,
+                    "Exit" => self.dispatch(crate::commands::Cmd::Quit, ctx),
+                    other => {
+                        if let Some(cmd) = cmd_of_label(other) {
+                            self.dispatch(cmd, ctx);
+                        }
+                    }
+                }
+                self.open_menu = None;
+            }
+            Hot::Tree(i) => {
+                if let Some(row) = self.tree_rows.get(i) {
+                    self.filter = row.3;
+                    self.selected = None;
+                }
+            }
+            Hot::TreeClose => self.show_tree = false,
+            Hot::Row(i) => {
+                let id = self.rows().get(i).map(|r| r.id);
+                self.selected = id;
+            }
+            Hot::Header(i) => {
+                let col = COLS[i].0;
+                self.sort = if self.sort.0 == col { (col, !self.sort.1) } else { (col, true) };
+            }
+            Hot::CapClose => ctx.send_viewport_cmd(egui::ViewportCommand::Close),
+            _ => {}
+        }
+    }
+
+    // ---- painting helpers ----
+
+    fn galley(&self, ctx: &egui::Context, text: &str, size: f32, bold: bool) -> Arc<Galley> {
+        let family = if bold { FontFamily::Name("bold".into()) } else { FontFamily::Proportional };
+        ctx.fonts_mut(|f| f.layout_no_wrap(text.to_owned(), FontId::new(size, family), Color32::PLACEHOLDER))
+    }
+
+    fn label(&self, ctx: &egui::Context, p: &Painter, pos: Pos2, text: &str, size: f32, color: Color32, bold: bool) {
+        let g = self.galley(ctx, text, size, bold);
+        p.galley(pos, g, color);
+    }
+
+    fn label_clipped(
+        &self,
+        ctx: &egui::Context,
+        p: &Painter,
+        pos: Pos2,
+        clip: Rect,
+        text: &str,
+        size: f32,
+        color: Color32,
+        bold: bool,
+    ) {
+        let g = self.galley(ctx, text, size, bold);
+        p.with_clip_rect(clip).galley(pos, g, color);
+    }
+
+    /// The text, cut and given a trailing "…" when it does not fit `max_w`.
+    fn elide(&self, ctx: &egui::Context, text: &str, size: f32, max_w: f32) -> String {
+        if self.galley(ctx, text, size, false).size().x <= max_w {
+            return text.to_string();
+        }
+        let chars: Vec<char> = text.chars().collect();
+        let mut n = chars.len();
+        while n > 1 {
+            n -= 1;
+            let cut: String = chars[..n].iter().collect();
+            let s = format!("{cut}…");
+            if self.galley(ctx, &s, size, false).size().x <= max_w {
+                return s;
+            }
+        }
+        "…".to_string()
+    }
+
+    // ---- the window ----
+
+    pub fn render(&mut self, ctx: &egui::Context, full: Rect, painter: Painter) {
+        let pal = self.pal;
+        let p = painter;
+        // the engine is the source of truth: pull its snapshot before painting
+        if self.opts.window == Win::Main {
+            if let Some(l) = &self.live {
+                let (recs, sp) = l.snapshot();
+                let dir = l.dir.clone();
+                let grew = recs.len() != self.store.records.len();
+                self.store.apply_engine(recs, sp, dir);
+                if grew {
+                    self.rebuild_tree();
+                }
+            }
+        }
+        if self.opts.window == Win::Options {
+            p.rect_filled(full, CornerRadius::ZERO, pal.window);
+            crate::options::paint(ctx, &p, full, &self.pal, &self.met);
+            self.screenshot_tick(ctx);
+            return;
+        }
+        if self.opts.window == Win::Scheduler {
+            p.rect_filled(full, CornerRadius::ZERO, pal.window);
+            crate::sched::paint(ctx, &p, full, &self.pal, &self.met);
+            self.screenshot_tick(ctx);
+            return;
+        }
+        if self.opts.window == Win::AddUrl {
+            p.rect_filled(full, CornerRadius::ZERO, pal.window);
+            let st = self.addurl.clone();
+            crate::addurl::paint(ctx, &p, full, &st, &self.pal, &self.met);
+            self.screenshot_tick(ctx);
+            return;
+        }
+        if self.opts.window == Win::Progress {
+            let rec = self
+                .store
+                .records
+                .iter()
+                .find(|r| r.status.is_running())
+                .or_else(|| self.store.records.first())
+                .cloned();
+            if let Some(rec) = rec {
+                crate::progress::paint(ctx, &p, full, &rec, &self.store, &self.pal, &self.met);
+            } else {
+                p.rect_filled(full, CornerRadius::ZERO, pal.window);
+            }
+            self.screenshot_tick(ctx);
+            return;
+        }
+        p.rect_filled(full, CornerRadius::ZERO, pal.window);
+
+        // hover comes from the rects painted last frame
+        let ptr = ctx.input(|i| i.pointer.hover_pos());
+        self.hot = ptr.and_then(|pp| self.hits.iter().find(|(r, _)| r.contains(pp)).map(|(_, h)| *h));
+        let clicked = ctx.input(|i| i.pointer.primary_clicked());
+        self.hits.clear();
+
+        let cap = Rect::from_min_size(full.min, Vec2::new(full.width(), CAPTION_H));
+        let mb = Rect::from_min_size(Pos2::new(full.left(), cap.bottom()), Vec2::new(full.width(), MENUBAR_H));
+        let tb = Rect::from_min_size(Pos2::new(full.left(), mb.bottom()), Vec2::new(full.width(), TOOLBAR_H));
+        let body_top = tb.bottom() + BODY_GAP;
+        let sb_h = if self.show_statusbar { STATUSBAR_H } else { 0.0 };
+        let body_bottom = full.bottom() - sb_h;
+        let body = Rect::from_min_max(Pos2::new(full.left(), body_top), Pos2::new(full.right(), body_bottom));
+
+        self.paint_caption(ctx, &p, cap);
+        self.paint_menubar(ctx, &p, mb);
+        self.paint_toolbar(ctx, &p, tb);
+
+        let list_left = if self.show_tree { TREE_X + TREE_W + LIST_GAP } else { TREE_X };
+        if self.show_tree {
+            let tree = Rect::from_min_max(Pos2::new(TREE_X, body.top()), Pos2::new(TREE_X + TREE_W, body.bottom() - 1.0));
+            self.paint_tree(ctx, &p, tree);
+        }
+        let list = Rect::from_min_max(
+            Pos2::new(list_left, body.top()),
+            Pos2::new(full.right() - TREE_X, body.bottom() - 1.0),
+        );
+        self.paint_list(ctx, &p, list);
+
+        if self.show_statusbar {
+            let sb = Rect::from_min_size(Pos2::new(full.left(), full.bottom() - STATUSBAR_H), Vec2::new(full.width(), STATUSBAR_H));
+            self.paint_statusbar(ctx, &p, sb);
+        }
+
+        if let Some(open) = self.open_menu {
+            self.paint_menu(ctx, &p, mb, open);
+        }
+
+        if clicked {
+            // hit-test the frame that is on screen right now: a click can
+            // arrive without a hover frame before it (first click after the
+            // window takes focus), and last frame's rects may be gone
+            if let Some(pp) = ptr.or_else(|| ctx.input(|i| i.pointer.interact_pos())) {
+                if let Some((_, h)) = self.hits.iter().find(|(r, _)| r.contains(pp)) {
+                    self.hot = Some(*h);
+                }
+            }
+            if std::env::var_os("PAKUA_DEBUG_CLICK").is_some() {
+                eprintln!("[dbg] ppp={} full={:?} ptr={:?} hot={:?}", ctx.pixels_per_point(), full, ptr, self.hot);
+                for (r, h) in &self.hits {
+                    eprintln!("[dbg]   {h:?} {r:?}");
+                }
+            }
+            if let Some(h) = self.hot {
+                self.activate(h, ctx);
+            } else {
+                self.open_menu = None;
+            }
+        }
+
+        // a double-click opens the progress window as its own window
+        if let Some(h) = self.hot {
+            if let Hot::Row(_) = h {
+                if ctx.input(|i| i.pointer.button_double_clicked(egui::PointerButton::Primary)) {
+                    self.progress_open = self.selected;
+                }
+            }
+        }
+        if let Some(Hot::Tb(i)) = self.hot {
+            if ctx.input(|i| i.pointer.primary_clicked()) && TOOLBAR[i].2 {
+                self.dispatch(cmd_of(TOOLBAR[i].0), ctx);
+            }
+        }
+        if self.sched_open && self.opts.window == Win::Main {
+            let pal = self.pal;
+            let met = self.met;
+            let mut close = false;
+            let vb = egui::ViewportBuilder::default()
+                .with_inner_size([651.0, 530.0])
+                .with_decorations(false)
+                .with_title("Scheduler");
+            ctx.show_viewport_immediate(egui::ViewportId::from_hash_of("sched"), vb, |ui, _c| {
+                let r = ui.max_rect();
+                let p2 = ui.painter().clone();
+                let hits = crate::sched::paint(ui.ctx(), &p2, r, &pal, &met);
+                if ui.ctx().input(|i| i.key_pressed(egui::Key::Escape)) {
+                    close = true;
+                }
+                if let Some(pos) = ui.ctx().input(|i| i.pointer.interact_pos()) {
+                    if ui.ctx().input(|i| i.pointer.primary_clicked()) {
+                        for (rect, act) in hits {
+                            if rect.contains(pos) && act == crate::sched::Act::Close {
+                                close = true;
+                            }
+                        }
+                    }
+                }
+            });
+            if close {
+                self.sched_open = false;
+            }
+        }
+
+        if self.options_open && self.opts.window == Win::Main {
+            let pal = self.pal;
+            let met = self.met;
+            let mut close = false;
+            let vb = egui::ViewportBuilder::default()
+                .with_inner_size([523.0, 584.0])
+                .with_decorations(false)
+                .with_title("Pakua Download Configuration");
+            ctx.show_viewport_immediate(egui::ViewportId::from_hash_of("options"), vb, |ui, _c| {
+                let r = ui.max_rect();
+                let p2 = ui.painter().clone();
+                crate::options::paint(ui.ctx(), &p2, r, &pal, &met);
+                if ui.ctx().input(|i| i.key_pressed(egui::Key::Escape)) {
+                    close = true;
+                }
+            });
+            if close {
+                self.options_open = false;
+            }
+        }
+
+        if self.addurl_open && self.opts.window == Win::Main {
+            let pal = self.pal;
+            let met = self.met;
+            let mut st = self.addurl.clone();
+            let mut close = false;
+            let mut submit: Option<String> = None;
+            let vb = egui::ViewportBuilder::default()
+                .with_inner_size([560.0, 118.0])
+                .with_decorations(false)
+                .with_title("Enter new address to download");
+            // Everything a click can land on is decided INSIDE this closure:
+            // that is the child viewport's own input. Reading the pointer after
+            // the closure reads the parent window's pointer, which never sees a
+            // click in the dialog - that was the "buttons do nothing" bug.
+            ctx.show_viewport_immediate(egui::ViewportId::from_hash_of("addurl"), vb, |ui, _c| {
+                let c = ui.ctx().clone();
+                let r = ui.max_rect();
+                let p2 = ui.painter().clone();
+                let acts = crate::addurl::paint(&c, &p2, r, &st, &pal, &met);
+
+                // the address box is a real text field laid over the painted one
+                if let Some((box_rect, _)) = acts.iter().find(|(_, a)| matches!(a, crate::addurl::Act::Address)) {
+                    let mut field_ui = ui.new_child(
+                        egui::UiBuilder::new()
+                            .max_rect(*box_rect)
+                            .layout(egui::Layout::left_to_right(egui::Align::Center)),
+                    );
+                    let edit = egui::TextEdit::singleline(&mut st.url)
+                        .frame(egui::Frame::NONE)
+                        .desired_width(box_rect.width())
+                        .margin(egui::Margin::symmetric(4, 2));
+                    let resp = field_ui.add_sized([box_rect.width(), box_rect.height()], edit);
+                    // take the keyboard as soon as the dialog is up
+                    if c.memory(|m| m.focused()).is_none() {
+                        resp.request_focus();
+                    }
+                    if c.input(|i| i.key_pressed(egui::Key::Enter)) && !st.url.trim().is_empty() {
+                        submit = Some(st.url.trim().to_string());
+                        close = true;
+                    }
+                }
+
+                // the caption's own X
+                let cross = egui::Rect::from_center_size(
+                    egui::Pos2::new(r.right() - 16.0, r.top() + 12.0),
+                    egui::Vec2::splat(20.0),
+                );
+                if let Some(pos) = c.input(|i| i.pointer.interact_pos()) {
+                    if c.input(|i| i.pointer.primary_clicked()) {
+                        if std::env::var_os("PAKUA_DEBUG_CLICK").is_some() {
+                            eprintln!("[dbg] addurl ppp={} rect={:?} ptr=[{} {}]", c.pixels_per_point(), r, pos.x, pos.y);
+                            for (rect, act) in &acts {
+                                eprintln!("[dbg] addurl   {act:?} {:?}", rect);
+                            }
+                            eprintln!("[dbg] addurl   cross {:?}", cross);
+                        }
+                        if cross.contains(pos) {
+                            close = true;
+                        }
+                        for (rect, act) in &acts {
+                            if !rect.contains(pos) {
+                                continue;
+                            }
+                            match act {
+                                crate::addurl::Act::Auth => st.auth = !st.auth,
+                                crate::addurl::Act::Cancel => close = true,
+                                crate::addurl::Act::Ok => {
+                                    if st.url.trim().is_empty() {
+                                        st.error = Some("Invalid address".into());
+                                    } else {
+                                        submit = Some(st.url.trim().to_string());
+                                        close = true;
+                                    }
+                                }
+                                _ => {}
+                            }
+                        }
+                    }
+                }
+                if c.input(|i| i.key_pressed(egui::Key::Escape)) || c.input(|i| i.viewport().close_requested()) {
+                    close = true;
+                }
+            });
+            self.addurl = st;
+            if let Some(url) = submit {
+                if let Some(l) = &self.live {
+                    l.add(&url);
+                }
+            }
+            if close {
+                self.addurl_open = false;
+            }
+        }
+
+
+        if let Some(id) = self.progress_open {
+            let rec = self.store.records.iter().find(|r| r.id == id).cloned();
+            if let Some(rec) = rec {
+                let store = self.store.clone();
+                let pal = self.pal;
+                let met = self.met;
+                let mut close = false;
+                let vb = egui::ViewportBuilder::default()
+                    .with_inner_size([546.0, 442.0])
+                    .with_decorations(false)
+                    .with_title("Pakua Download");
+                ctx.show_viewport_immediate(egui::ViewportId::from_hash_of("progress"), vb, |ui, _class| {
+                    let r = ui.max_rect();
+                    let p2 = ui.painter().clone();
+                    crate::progress::paint(ui.ctx(), &p2, r, &rec, &store, &pal, &met);
+                    if ui.ctx().input(|i| i.key_pressed(egui::Key::Escape)) {
+                        close = true;
+                    }
+                });
+                if close {
+                    self.progress_open = None;
+                }
+            }
+        }
+
+        self.screenshot_tick(ctx);
+    }
+
+    /// One frame in: ask egui for the painted pixels and write them.
+    fn screenshot_tick(&mut self, ctx: &egui::Context) {
+        self.frames += 1;
+        if let Some(path) = self.opts.shot.clone() {
+            if self.frames == 3 {
+                let ctx2 = ctx.clone();
+                let p2 = path.clone();
+                ctx.request_screenshot(move |img| {
+                    save_png(&p2, &img);
+                    ctx2.send_viewport_cmd(egui::ViewportCommand::Close);
+                });
+            }
+            ctx.request_repaint();
+        }
+    }
+
+    fn paint_caption(&mut self, ctx: &egui::Context, p: &Painter, r: Rect) {
+        let bw = 46.0;
+        let hot = match self.hot {
+            Some(Hot::CapMin) => Some(0usize),
+            Some(Hot::CapMax) => Some(1),
+            Some(Hot::CapClose) => Some(2),
+            _ => None,
+        };
+        paint_caption(ctx, p, r, "Pakua Download 1.0.14", &self.pal, &self.met, hot);
+        for (i, h) in [Hot::CapMin, Hot::CapMax, Hot::CapClose].iter().enumerate() {
+            let br = Rect::from_min_size(Pos2::new(r.right() - bw * (3 - i) as f32, r.top()), Vec2::new(bw, r.height()));
+            self.hits.push((br, *h));
+        }
+    }
+
+    fn paint_menubar(&mut self, ctx: &egui::Context, p: &Painter, r: Rect) {
+        let pal = self.pal;
+        p.rect_filled(r, CornerRadius::ZERO, pal.menubar);
+        p.line_segment(
+            [Pos2::new(r.left(), r.bottom()), Pos2::new(r.right(), r.bottom())],
+            Stroke::new(1.0, pal.menubar_line),
+        );
+        let alt = ctx.input(|i| i.modifiers.alt);
+        let mut x = r.left() + 6.0;
+        for (i, name) in MENUS.iter().enumerate() {
+            let g = self.galley(ctx, name, self.met.font_ui, false);
+            let w = g.size().x + 12.0;
+            let item = Rect::from_min_size(Pos2::new(x, r.top()), Vec2::new(w, r.height()));
+            self.hits.push((item, Hot::Menu(i)));
+            if self.open_menu == Some(i) {
+                p.rect_filled(item, CornerRadius::ZERO, pal.menubar_open);
+            } else if self.hot == Some(Hot::Menu(i)) {
+                p.rect_filled(item, CornerRadius::ZERO, pal.menubar_hot);
+            }
+            let tx = x + 6.0;
+            let ty = r.center().y - g.size().y * 0.5;
+            p.galley(Pos2::new(tx, ty), g.clone(), pal.menu_text);
+            // access keys: B underlines the first letter (Alt shows the rest)
+            if alt || i == 0 {
+                p.line_segment(
+                    [Pos2::new(tx, ty + g.size().y - 1.0), Pos2::new(tx + 6.0, ty + g.size().y - 1.0)],
+                    Stroke::new(1.0, pal.menu_text),
+                );
+            }
+            x += w;
+        }
+    }
+
+    fn paint_toolbar(&mut self, ctx: &egui::Context, p: &Painter, r: Rect) {
+        let pal = self.pal;
+        p.rect_filled(r, CornerRadius::ZERO, pal.window);
+        // the classic two-line top edge and the dark bottom edge
+        p.line_segment([r.left_top(), r.right_top()], Stroke::new(1.0, pal.toolbar_line));
+        p.line_segment(
+            [Pos2::new(r.left(), r.top() + 1.0), Pos2::new(r.right(), r.top() + 1.0)],
+            Stroke::new(1.0, pal.toolbar_line_light),
+        );
+        p.line_segment(
+            [Pos2::new(r.left(), r.bottom() - 1.0), Pos2::new(r.right(), r.bottom() - 1.0)],
+            Stroke::new(1.0, Color32::from_rgb(0x80, 0x80, 0x80)),
+        );
+
+        let glyph = 36.0;
+        for (i, (which, name, enabled, cx, arrow)) in TOOLBAR.iter().enumerate() {
+            let g = self.galley(ctx, name, self.met.font_small, false);
+            let w = (g.size().x + 18.0).max(44.0);
+            let btn = Rect::from_min_size(
+                Pos2::new(r.left() + cx - w * 0.5, r.top() + 3.0),
+                Vec2::new(w, r.height() - 6.0),
+            );
+            self.hits.push((btn, Hot::Tb(i)));
+            if self.hot == Some(Hot::Tb(i)) {
+                p.rect_filled(btn, CornerRadius::same(3), pal.toolbar_hot);
+            }
+            icons::toolbar(
+                p,
+                Rect::from_min_size(Pos2::new(r.left() + cx - glyph * 0.5, btn.top() + 2.0), Vec2::splat(glyph)),
+                *which,
+                *enabled,
+            );
+            let label_color = if *enabled { pal.text } else { pal.text_disabled };
+            p.galley(
+                Pos2::new(btn.center().x - g.size().x * 0.5, btn.bottom() - g.size().y - 1.0),
+                g,
+                label_color,
+            );
+            if let Some(ax) = arrow {
+                let ar = Rect::from_min_size(
+                    Pos2::new(r.left() + ax - 8.0, btn.top()),
+                    Vec2::new(16.0, btn.height()),
+                );
+                self.hits.push((ar, Hot::TbArrow(i)));
+                if self.hot == Some(Hot::TbArrow(i)) {
+                    p.rect_filled(ar, CornerRadius::same(3), pal.toolbar_hot);
+                }
+                icons::split_arrow(p, ar, pal.toolbar_arrow);
+            }
+        }
+    }
+
+    fn paint_tree(&mut self, ctx: &egui::Context, p: &Painter, r: Rect) {
+        let pal = self.pal;
+        p.rect_filled(r, CornerRadius::ZERO, pal.tree);
+        p.rect_stroke(r, CornerRadius::ZERO, Stroke::new(1.0, pal.tree_frame), StrokeKind::Inside);
+
+        // the group box's title row
+        self.label(ctx, p, Pos2::new(r.left() + 8.0, r.top() + 4.0), "Categories", self.met.font_ui, pal.text, true);
+        let close = Rect::from_min_size(Pos2::new(r.right() - 20.0, r.top() + 2.0), Vec2::splat(16.0));
+        self.hits.push((close, Hot::TreeClose));
+        icons::cross(p, close.center(), 3.5, 1.0, pal.text);
+        let title_line = r.top() + 22.0;
+        p.line_segment(
+            [Pos2::new(r.left() + 1.0, title_line), Pos2::new(r.right() - 1.0, title_line)],
+            Stroke::new(1.0, Color32::from_rgb(0xe3, 0xe3, 0xe3)),
+        );
+
+        let rows: Vec<_> = self.tree_rows.clone();
+        let mut y = title_line + 4.0;
+        let dotted = Stroke::new(1.0, pal.tree_lines);
+        for (i, (name, depth, icon, filter, bold, count)) in rows.iter().enumerate() {
+            let row = Rect::from_min_size(Pos2::new(r.left() + 1.0, y), Vec2::new(r.width() - 2.0, self.met.tree_row));
+            self.hits.push((row, Hot::Tree(i)));
+            let chosen = self.filter == *filter;
+            let hi = Rect::from_min_max(
+                Pos2::new(row.left() + 40.0 + *depth as f32 * 17.0, row.top()),
+                Pos2::new(row.right(), row.bottom()),
+            );
+            if chosen {
+                // a chosen row in a list that does not have the keyboard focus
+                p.rect_filled(hi, CornerRadius::ZERO, pal.selection_inactive);
+            } else if self.hot == Some(Hot::Tree(i)) {
+                p.rect_filled(row, CornerRadius::ZERO, pal.subtle_hot);
+            }
+            let indent = *depth as f32 * 17.0;
+            // the +/- box on a root row, the dotted connectors on children
+            if *depth == 0 {
+                let ex = Rect::from_min_size(Pos2::new(row.left() + 3.0, row.top() + 3.5), Vec2::splat(9.0));
+                icons::expander(p, ex, true, &pal);
+            } else {
+                for k in 0..4 {
+                    let yy = row.top() + 2.0 + k as f32 * 4.0;
+                    p.line_segment([Pos2::new(row.left() + 21.0, yy), Pos2::new(row.left() + 21.0, yy + 2.0)], dotted);
+                }
+                p.line_segment(
+                    [Pos2::new(row.left() + 21.0, row.center().y), Pos2::new(row.left() + 33.0, row.center().y)],
+                    dotted,
+                );
+            }
+            let icon_at = Pos2::new(row.left() + 16.0 + indent, row.top() + 0.5);
+            icons::tree(p, icon_at, *icon);
+            let text_x = icon_at.x + 20.0;
+            let g = self.galley(ctx, name, self.met.font_ui, *bold);
+            p.with_clip_rect(row).galley(Pos2::new(text_x, row.center().y - g.size().y * 0.5), g.clone(), pal.text);
+            if *count > 0 {
+                let cx = text_x + g.size().x + 3.0;
+                let c = self.galley(ctx, &format!("({count})"), self.met.font_ui, false);
+                p.with_clip_rect(row).galley(Pos2::new(cx, row.center().y - c.size().y * 0.5), c, pal.text);
+            }
+            y += self.met.tree_row;
+        }
+    }
+
+    fn paint_list(&mut self, ctx: &egui::Context, p: &Painter, r: Rect) {
+        let pal = self.pal;
+        let frame = Rect::from_min_max(r.min, Pos2::new(r.right(), r.bottom() - SCROLLBAR_H));
+        p.rect_filled(frame, CornerRadius::ZERO, pal.list);
+        p.rect_stroke(frame, CornerRadius::ZERO, Stroke::new(1.0, pal.list_frame), StrokeKind::Inside);
+
+        let header = Rect::from_min_size(
+            Pos2::new(frame.left() + 1.0, frame.top() + 1.0),
+            Vec2::new(frame.width() - 2.0, self.met.list_header - 1.0),
+        );
+        p.rect_filled(header, CornerRadius::ZERO, pal.header);
+        p.line_segment(
+            [Pos2::new(header.left(), header.bottom()), Pos2::new(header.right(), header.bottom())],
+            Stroke::new(1.0, pal.header_line),
+        );
+
+        let scroll = self.hscroll;
+        let mut x = header.left() - scroll;
+        for (i, (col, title, w, funnel, right)) in COLS.iter().enumerate() {
+            let cell = Rect::from_min_size(Pos2::new(x, header.top()), Vec2::new(*w, header.height()));
+            if cell.right() > header.left() && cell.left() < header.right() {
+                self.hits.push((cell, Hot::Header(i)));
+                if self.hot == Some(Hot::Header(i)) {
+                    p.rect_filled(cell, CornerRadius::ZERO, pal.subtle_hot);
+                }
+                let g = self.galley(ctx, title, self.met.font_small, false);
+                let tx = if *funnel { cell.left() + 6.0 } else { cell.center().x - g.size().x * 0.5 };
+                p.with_clip_rect(cell).galley(
+                    Pos2::new(tx, cell.center().y - g.size().y * 0.5),
+                    g,
+                    pal.menu_text,
+                );
+                if *funnel {
+                    icons::funnel(p, cell, Color32::from_rgb(0x9a, 0x9a, 0x9a));
+                }
+                p.line_segment(
+                    [Pos2::new(cell.right(), cell.top() + 3.0), Pos2::new(cell.right(), cell.bottom() - 3.0)],
+                    Stroke::new(1.0, pal.header_sep),
+                );
+            }
+            x += *w;
+        }
+
+        // the rows
+        let rows = self.rows();
+        let rows_rect = Rect::from_min_max(
+            Pos2::new(frame.left() + 1.0, header.bottom() + 1.0),
+            Pos2::new(frame.right() - 1.0, frame.bottom() - 1.0),
+        );
+        let visible = ((rows_rect.height() / self.met.list_row).ceil() as usize).max(1);
+        let first = (self.vscroll as usize).min(rows.len().saturating_sub(1));
+        let clip = p.with_clip_rect(rows_rect);
+        for (n, rec) in rows.iter().enumerate().skip(first).take(visible + 1) {
+            let y = rows_rect.top() + (n - first) as f32 * self.met.list_row;
+            let row = Rect::from_min_size(Pos2::new(rows_rect.left(), y), Vec2::new(rows_rect.width(), self.met.list_row));
+            if row.top() >= rows_rect.bottom() {
+                break;
+            }
+            self.hits.push((row, Hot::Row(n)));
+            let chosen = self.selected == Some(rec.id);
+            if chosen {
+                clip.rect_filled(row, CornerRadius::ZERO, pal.selection);
+            } else if self.hot == Some(Hot::Row(n)) {
+                clip.rect_filled(row, CornerRadius::ZERO, Color32::from_rgb(0xf7, 0xfb, 0xff));
+            }
+            let ink = if chosen { pal.selection_text } else { pal.text };
+            let mut cx = rows_rect.left() - scroll;
+            for (col, _t, w, _f, right) in COLS.iter() {
+                let cell = Rect::from_min_size(Pos2::new(cx, row.top()), Vec2::new(*w, row.height()));
+                if cell.right() > rows_rect.left() && cell.left() < rows_rect.right() {
+                    let inner = Rect::from_min_max(Pos2::new(cell.left() + 2.0, cell.top()), Pos2::new(cell.right() - 2.0, cell.bottom()));
+                    let cp = clip.with_clip_rect(inner);
+                    let text = |s: String| {
+                        if s.is_empty() {
+                            return;
+                        }
+                        let avail = inner.width() - 4.0;
+                        let s = self.elide(ctx, &s, self.met.font_ui, avail);
+                        let g = self.galley(ctx, &s, self.met.font_ui, false);
+                        let tx = if *right { (inner.right() - g.size().x).max(inner.left()) } else { inner.left() + 4.0 };
+                        cp.galley(Pos2::new(tx, row.center().y - g.size().y * 0.5), g, ink);
+                    };
+                    match col {
+                        Col::Source => {
+                            let chip = Rect::from_min_size(
+                                Pos2::new(cell.left() + 10.0, row.center().y - 6.5),
+                                Vec2::new(if rec.is_web() { 28.0 } else { 26.0 }, 13.0),
+                            );
+                            if rec.is_web() {
+                                icons::chip(&clip, chip, "Web", pal.chip_web, pal.chip_text);
+                            } else {
+                                icons::chip(&clip, chip, "TOR", pal.chip_torrent, pal.chip_text);
+                            }
+                        }
+                        Col::Name => {
+                            icons::file_icon(&clip, Pos2::new(cell.left() + 6.0, row.center().y - 8.0), &rec.file_name);
+                            let avail = cell.right() - 4.0 - (cell.left() + 24.0);
+                            let name = self.elide(ctx, &rec.file_name, self.met.font_ui, avail);
+                            let g = self.galley(ctx, &name, self.met.font_ui, false);
+                            clip.with_clip_rect(Rect::from_min_max(Pos2::new(cell.left() + 24.0, cell.top()), Pos2::new(cell.right() - 2.0, cell.bottom())))
+                                .galley(Pos2::new(cell.left() + 24.0, row.center().y - g.size().y * 0.5), g, ink);
+                        }
+                        Col::Queue => {
+                            if let Some(q) = rec.queue {
+                                text(format!("{q}"));
+                            }
+                        }
+                        Col::Size => text(rec.total_size.map(model::fmt_size).unwrap_or_else(|| "—".into())),
+                        Col::Status => text(model::status_text(rec)),
+                        Col::TimeLeft => text(model::eta_text(rec, self.store.speed(rec.id))),
+                        Col::Rate => {
+                            // the reference leaves both empty on a row that
+                            // is not running
+                            let s = match self.store.speed(rec.id) {
+                                Some(s) if rec.status.is_running() => model::fmt_speed(s),
+                                _ => String::new(),
+                            };
+                            text(s)
+                        }
+                        Col::LastTry => text(model::fmt_stamp(rec.last_try.or(Some(rec.added_at)))),
+                        Col::Added => text(model::fmt_stamp(Some(rec.added_at))),
+                        Col::Description => text(rec.description.clone().unwrap_or_default()),
+                    }
+                    if !chosen {
+                        p.line_segment(
+                            [Pos2::new(cell.right(), cell.top()), Pos2::new(cell.right(), cell.bottom())],
+                            Stroke::new(1.0, pal.list_grid),
+                        );
+                    }
+                }
+                cx += *w;
+            }
+            if !chosen {
+                p.line_segment(
+                    [Pos2::new(rows_rect.left(), row.bottom()), Pos2::new(rows_rect.right(), row.bottom())],
+                    Stroke::new(1.0, pal.list_grid),
+                );
+            }
+        }
+
+        // the horizontal scroll bar
+        let bar = Rect::from_min_max(Pos2::new(frame.left() + 1.0, frame.bottom() - SCROLLBAR_H), Pos2::new(frame.right() - 1.0, frame.bottom() - 1.0));
+        let total: f32 = COLS.iter().map(|c| c.2).sum();
+        let frac = (rows_rect.width() / total).clamp(0.05, 1.0);
+        let thumb_w = (bar.width() * frac).max(24.0);
+        let max_off = (total - rows_rect.width()).max(0.0);
+        let tx = bar.left() + (bar.width() - thumb_w) * if max_off > 0.0 { self.hscroll / max_off } else { 0.0 };
+        // the reference's bar is a thin dark thumb on the panel's own colour
+        let thumb = Rect::from_min_size(Pos2::new(tx, bar.center().y - 1.5), Vec2::new(thumb_w, 3.0));
+        p.rect_filled(thumb, CornerRadius::ZERO, Color32::from_rgb(0x8a, 0x8a, 0x8a));
+    }
+
+    /// Run one of A's commands. The ones this slice can answer act; the rest
+    /// are recorded and shown in the status bar with A's callback name, so the
+    /// wiring is visible instead of dead.
+    fn dispatch(&mut self, cmd: crate::commands::Cmd, ctx: &egui::Context) {
+        if std::env::var_os("PAKUA_DEBUG_CLICK").is_some() {
+            eprintln!("[dbg] cmd {cmd:?}");
+        }
+        use crate::commands::Cmd;
+        match cmd {
+            Cmd::AddUrl => self.addurl_open = true,
+            Cmd::Options => self.options_open = true,
+            Cmd::Scheduler => self.sched_open = true,
+            Cmd::Quit => ctx.send_viewport_cmd(egui::ViewportCommand::Close),
+            _ => {}
+        }
+        self.last_cmd = Some(cmd);
+    }
+
+    fn paint_statusbar(&mut self, ctx: &egui::Context, p: &Painter, r: Rect) {
+        let pal = self.pal;
+        p.line_segment(
+            [Pos2::new(r.left(), r.top()), Pos2::new(r.right(), r.top())],
+            Stroke::new(1.0, Color32::from_rgb(0xdc, 0xdc, 0xdc)),
+        );
+        let down = self.store.downloading();
+        let speed = self.store.total_speed();
+        let left = format!("{} downloads", self.store.records.len());
+        self.label(ctx, p, Pos2::new(r.left() + 8.0, r.center().y - 7.0), &left, self.met.font_ui, pal.text, false);
+        if let Some(cmd) = self.last_cmd {
+            let line = format!("{}: {}", cmd.callback(), cmd.state());
+            let g = self.galley(ctx, &line, self.met.font_ui, false);
+            let x = r.left() + 8.0 + self.galley(ctx, &left, self.met.font_ui, false).size().x + 18.0;
+            p.galley(Pos2::new(x, r.center().y - g.size().y * 0.5), g, pal.text_disabled);
+        }
+        let right = if down > 0 {
+            format!("{down} downloading, {}", model::fmt_speed(speed))
+        } else {
+            "0 downloading".to_string()
+        };
+        let g = self.galley(ctx, &right, self.met.font_ui, false);
+        p.galley(Pos2::new(r.right() - 8.0 - g.size().x, r.center().y - g.size().y * 0.5), g, pal.text);
+    }
+
+    fn paint_menu(&mut self, ctx: &egui::Context, p: &Painter, mb: Rect, open: usize) {
+        let pal = self.pal;
+        let items = menu_items(open);
+        // where the title starts (same walk as the menu bar)
+        let mut x = mb.left() + 6.0;
+        for (i, name) in MENUS.iter().enumerate() {
+            let g = self.galley(ctx, name, self.met.font_ui, false);
+            if i == open {
+                break;
+            }
+            x += g.size().x + 12.0;
+        }
+        let w = 196.0;
+        let h: f32 = items.iter().map(|it| if it.0 == "-" { 7.0 } else { 22.0 }).sum::<f32>() + 4.0;
+        let pop = Rect::from_min_size(Pos2::new(x, mb.bottom()), Vec2::new(w, h));
+        p.rect_filled(pop, CornerRadius::ZERO, pal.menu);
+        p.rect_stroke(pop, CornerRadius::ZERO, Stroke::new(1.0, pal.menu_border), StrokeKind::Inside);
+        let mut y = pop.top() + 2.0;
+        for (i, (label, enabled)) in items.iter().enumerate() {
+            if *label == "-" {
+                p.line_segment(
+                    [Pos2::new(pop.left() + 6.0, y + 3.0), Pos2::new(pop.right() - 6.0, y + 3.0)],
+                    Stroke::new(1.0, pal.menu_sep),
+                );
+                y += 7.0;
+                continue;
+            }
+            let row = Rect::from_min_size(Pos2::new(pop.left() + 1.0, y), Vec2::new(w - 2.0, 22.0));
+            self.hits.push((row, Hot::MenuItem(i)));
+            if self.hot == Some(Hot::MenuItem(i)) && *enabled {
+                p.rect_filled(row, CornerRadius::same(4), pal.menu_hot);
+            }
+            let color = if *enabled { pal.menu_text } else { pal.menu_text_disabled };
+            self.label(ctx, p, Pos2::new(row.left() + 26.0, row.center().y - 7.0), label, self.met.font_ui, color, false);
+            y += 22.0;
+        }
+    }
+}
+
+impl eframe::App for Skin {
+    fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
+        let ctx = ui.ctx().clone();
+        let painter = ui.painter().clone();
+        let full = ui.max_rect();
+        self.render(&ctx, full, painter);
+    }
+}
+
+/// The prototype's menu contents: A's commands go here as they are wired.
+fn menu_items(menu: usize) -> &'static [(&'static str, bool)] {
+    match menu {
+        0 => &[
+            ("Add URL…", true),
+            ("Add Torrent…", true),
+            ("Batch Download…", true),
+            ("-", false),
+            ("Grabber…", true),
+            ("Scheduler…", true),
+        ],
+        1 => &[
+            ("New Download…", true),
+            ("Import List…", false),
+            ("-", false),
+            ("Exit", true),
+        ],
+        2 => &[
+            ("Start", false),
+            ("Stop", false),
+            ("Stop All", false),
+            ("-", false),
+            ("Start Queue", false),
+            ("Stop Queue", false),
+            ("-", false),
+            ("Delete", false),
+            ("Delete Completed", true),
+        ],
+        3 => &[
+            ("Categories", true),
+            ("Status Bar", true),
+            ("-", false),
+            ("Refresh", true),
+        ],
+        _ => &[("Help", true), ("Check for Updates…", false), ("-", false), ("About Pakua Download", true)],
+    }
+}
+
+/// A laid-out line of text in the skin's font (bold uses the bold family).
+pub fn galley(ctx: &egui::Context, text: &str, size: f32, bold: bool) -> Arc<Galley> {
+    let family = if bold { FontFamily::Name("bold".into()) } else { FontFamily::Proportional };
+    ctx.fonts_mut(|f| f.layout_no_wrap(text.to_owned(), FontId::new(size, family), Color32::PLACEHOLDER))
+}
+
+/// One line of text, painted.
+pub fn text_at(ctx: &egui::Context, p: &Painter, pos: Pos2, text: &str, size: f32, color: Color32, bold: bool) {
+    let g = galley(ctx, text, size, bold);
+    p.galley(pos, g, color);
+}
+
+/// The title bar both windows wear: the mark, the title, and the three
+/// buttons (hovered one first, so its face sits under the glyph).
+pub fn paint_caption(
+    ctx: &egui::Context,
+    p: &Painter,
+    r: Rect,
+    title: &str,
+    pal: &Palette,
+    met: &Metrics,
+    hot: Option<usize>,
+) {
+    p.rect_filled(r, CornerRadius::ZERO, pal.caption);
+    let icon = Rect::from_min_size(Pos2::new(r.left() + 8.0, r.top() + 7.0), Vec2::splat(16.0));
+    p.rect_filled(icon, CornerRadius::same(3), pal.accent);
+    p.line_segment(
+        [Pos2::new(icon.center().x, icon.top() + 4.0), Pos2::new(icon.center().x, icon.bottom() - 6.0)],
+        Stroke::new(1.6, Color32::WHITE),
+    );
+    p.add(egui::Shape::convex_polygon(
+        vec![
+            Pos2::new(icon.center().x - 3.0, icon.bottom() - 7.5),
+            Pos2::new(icon.center().x + 3.0, icon.bottom() - 7.5),
+            Pos2::new(icon.center().x, icon.bottom() - 3.5),
+        ],
+        Color32::WHITE,
+        Stroke::NONE,
+    ));
+    text_at(ctx, p, Pos2::new(r.left() + 30.0, r.center().y - 7.0), title, met.font_ui, pal.caption_text, false);
+
+    let bw = 46.0;
+    for i in 0..3 {
+        let br = Rect::from_min_size(Pos2::new(r.right() - bw * (3 - i) as f32, r.top()), Vec2::new(bw, r.height()));
+        let is_hot = hot == Some(i);
+        if is_hot {
+            let fill = if i == 2 { pal.caption_close } else { pal.caption_hot };
+            p.rect_filled(br, CornerRadius::ZERO, fill);
+        }
+        let ink = if is_hot && i == 2 { pal.caption_close_text } else { pal.caption_text };
+        let c = br.center();
+        match i {
+            0 => {
+                p.line_segment([Pos2::new(c.x - 5.0, c.y + 1.0), Pos2::new(c.x + 5.0, c.y + 1.0)], Stroke::new(1.0, ink));
+            }
+            1 => {
+                p.rect_stroke(
+                    Rect::from_center_size(c, Vec2::splat(9.0)),
+                    CornerRadius::ZERO,
+                    Stroke::new(1.0, ink),
+                    StrokeKind::Middle,
+                );
+            }
+            _ => icons::cross(p, c, 4.5, 1.0, ink),
+        }
+    }
+}
+
+fn install_fonts(ctx: &egui::Context) {
+    let mut fonts = egui::FontDefinitions::default();
+    // The skin is measured in Segoe UI pixels. Use the real thing when the OS
+    // has it (Windows), then fall back through what a Linux box usually has,
+    // and finally to egui's built-in font: a missing file must never leave the
+    // "bold" family undefined, which is what breaks the text on Windows.
+    let mut add = |name: &str, paths: &[&str]| -> bool {
+        for path in paths {
+            if let Ok(bytes) = std::fs::read(path) {
+                fonts.font_data.insert(name.to_owned(), Arc::new(egui::FontData::from_owned(bytes)));
+                return true;
+            }
+        }
+        false
+    };
+    let regular = add(
+        "ui",
+        &[
+            r"C:\Windows\Fonts\segoeui.ttf",
+            r"C:\Windows\Fonts\arial.ttf",
+            r"C:\Windows\Fonts\tahoma.ttf",
+            "/usr/share/fonts/truetype/liberation/LiberationSans-Regular.ttf",
+            "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
+        ],
+    );
+    let bold = add(
+        "ui-bold",
+        &[
+            r"C:\Windows\Fonts\segoeuib.ttf",
+            r"C:\Windows\Fonts\arialbd.ttf",
+            r"C:\Windows\Fonts\tahomabd.ttf",
+            "/usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf",
+            "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf",
+        ],
+    );
+    if regular {
+        let prop = fonts.families.entry(FontFamily::Proportional).or_default();
+        prop.insert(0, "ui".into());
+    }
+    let mut fam: Vec<String> = Vec::new();
+    if bold {
+        fam.push("ui-bold".into());
+    }
+    if regular {
+        fam.push("ui".into());
+    }
+    if fam.is_empty() {
+        fam.push("Ubuntu-Light".into());
+    }
+    fonts.families.insert(FontFamily::Name("bold".into()), fam);
+    ctx.set_fonts(fonts);
+}
+
+fn save_png(path: &PathBuf, img: &egui::ColorImage) {
+    let [w, h] = img.resolution();
+    let mut buf = Vec::with_capacity(w * h * 4);
+    for px in img.pixels().iter() {
+        buf.extend_from_slice(&px.to_array());
+    }
+    if let Some(dir) = path.parent() {
+        let _ = std::fs::create_dir_all(dir);
+    }
+    match image::save_buffer(path, &buf, w as u32, h as u32, image::ColorType::Rgba8) {
+        Ok(()) => println!("wrote {}", path.display()),
+        Err(e) => eprintln!("could not write {}: {e}", path.display()),
+    }
+}
+
+/// The status bar's own note about where the list came from (used by
+/// `--print-origin` for the README's honesty section).
+pub fn origin_note(store: &Store) -> String {
+    match &store.origin {
+        Origin::File(p) => format!("A's downloads.json: {}", p.display()),
+        Origin::Sample => "sample list in A's format (no downloads.json found)".into(),
+        Origin::Engine(d) => format!("A's engine (Manager), data dir: {}", d.display()),
+        Origin::None => "no list".into(),
+    }
+}
+
+pub fn align_top_left() -> Align2 {
+    Align2::LEFT_TOP
+}

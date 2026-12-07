@@ -1,0 +1,41 @@
+name: windows-build
+
+# Builds the port on A's engine and packs the installer. The port lives at
+# crates/egui-app inside Program A's workspace, so this runs from A's root.
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: Swatinem/rust-cache@v2
+
+      - name: Build the app and the browser helper
+        run: cargo build --release -p pakua-egui --features engine --bins
+
+      - name: NSIS
+        run: choco install nsis --no-progress -y
+
+      - name: Installer
+        shell: pwsh
+        run: |
+          Copy-Item target\release\pakua-egui.exe crates\egui-app\ -Force
+          Copy-Item target\release\pakua-host.exe crates\egui-app\ -Force
+          Push-Location crates\egui-app
+          & "${env:ProgramFiles(x86)}\NSIS\makensis.exe" installer.nsi
+          Pop-Location
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pakua-download-windows
+          path: |
+            target/release/pakua-egui.exe
+            target/release/pakua-host.exe
+            crates/egui-app/PakuaSetup.exe

@@ -1,0 +1,212 @@
+//! The link to Program A's engine (`swiftget-engine`).
+//!
+//! On Windows the prototype runs on A's real `Manager`: the list is
+//! `Manager::snapshot()`, Add URL calls `Manager::add` + `start`, and
+//! Resume / Stop / Delete / Delete Completed call A's own pause, start and
+//! remove. Nothing of A is modified and nothing of A's UI is used: the engine
+//! crate is a library dependency only.
+//!
+//! On Linux (and any non-Windows target) this module compiles to no-ops: the
+//! engine needs `native-tls`, which wants OpenSSL headers that this build box
+//! does not have, so the Linux build keeps running on the mirrored model in
+//! `model.rs` and the screenshots stay reproducible here.
+
+use std::path::PathBuf;
+
+use crate::model::{DownloadId, DownloadKind, DownloadRecord, Status};
+
+#[cfg(feature = "engine")]
+pub use win::EngineLink;
+
+/// Where the program keeps its downloads and settings.
+#[cfg(feature = "engine")]
+pub fn data_dir() -> PathBuf {
+    swiftget_engine::manager::default_data_dir()
+}
+
+/// No engine on this platform: a scratch folder, so the Linux build behaves
+/// the same way when the add-in is written.
+#[cfg(not(feature = "engine"))]
+pub fn data_dir() -> PathBuf {
+    std::env::temp_dir().join("pakuadownload")
+}
+
+#[cfg(feature = "engine")]
+mod win {
+    use super::*;
+    use std::sync::Arc;
+    use swiftget_engine::manager::Manager;
+    use swiftget_engine::model as em;
+
+    /// A's running manager plus the runtime that drives it.
+    pub struct EngineLink {
+        pub rt: tokio::runtime::Runtime,
+        pub mgr: Arc<Manager>,
+        pub dir: PathBuf,
+    }
+
+    fn status(s: em::Status) -> Status {
+        match s {
+            em::Status::Queued => Status::Queued,
+            em::Status::Connecting => Status::Connecting,
+            em::Status::Downloading => Status::Downloading,
+            em::Status::Assembling => Status::Assembling,
+            em::Status::Paused => Status::Paused,
+            em::Status::Completed => Status::Completed,
+            em::Status::Failed => Status::Failed,
+        }
+    }
+
+    fn kind(k: em::DownloadKind) -> DownloadKind {
+        match k {
+            em::DownloadKind::Http => DownloadKind::Http,
+            em::DownloadKind::Hls => DownloadKind::Hls,
+            em::DownloadKind::Dash => DownloadKind::Dash,
+            em::DownloadKind::Torrent => DownloadKind::Torrent,
+        }
+    }
+
+    /// A's `DownloadView` in the shape this list paints.
+    pub fn record(v: &em::DownloadView) -> DownloadRecord {
+        DownloadRecord {
+            id: v.id,
+            url: v.url.clone(),
+            final_url: None,
+            file_name: v.file_name.clone(),
+            save_dir: v.save_path.parent().map(|p| p.to_path_buf()).unwrap_or_default(),
+            kind: kind(v.kind),
+            total_size: v.total_size,
+            downloaded: v.downloaded,
+            status: status(v.status),
+            error: v.error.clone(),
+            connections: v.active_connections,
+            category: v.category.clone(),
+            added_at: v.added_at,
+            finished_at: v.finished_at,
+            last_try: v.last_try,
+            queue: v.queue,
+            description: v.description.clone(),
+            group: v.group,
+        }
+    }
+
+    impl EngineLink {
+        /// Open A's manager over A's own data directory (or `--data-dir`).
+        pub fn open(data_dir: Option<PathBuf>) -> Option<EngineLink> {
+            let dir = data_dir.unwrap_or_else(swiftget_engine::manager::default_data_dir);
+            let rt = tokio::runtime::Builder::new_multi_thread().enable_all().build().ok()?;
+            match Manager::new(rt.handle().clone(), dir.clone()) {
+                Ok(mgr) => Some(EngineLink { rt, mgr, dir }),
+                Err(e) => {
+                    eprintln!("engine: {e}");
+                    None
+                }
+            }
+        }
+
+        /// The list, plus each running download's speed.
+        pub fn snapshot(&self) -> (Vec<DownloadRecord>, Vec<(DownloadId, f64)>) {
+            // URLs handed over by the browser extension since the last frame
+            for url in crate::bridge::take_urls() {
+                if let Some(id) = self.add(&url) {
+                    self.start(id);
+                }
+            }
+            let views = self.mgr.snapshot();
+            let records = views.iter().map(record).collect();
+            let speeds = views.iter().map(|v| (v.id, v.speed)).collect();
+            (records, speeds)
+        }
+
+        pub fn add(&self, url: &str) -> Option<DownloadId> {
+            let url = url.trim();
+            if url.is_empty() {
+                return None;
+            }
+            let req = em::NewDownload { url: url.to_string(), ..Default::default() };
+            let id = self.mgr.add(req);
+            self.mgr.start(id);
+            Some(id)
+        }
+
+        pub fn start(&self, id: DownloadId) {
+            self.mgr.start(id);
+        }
+        pub fn pause(&self, id: DownloadId) {
+            self.mgr.pause(id);
+        }
+        pub fn remove(&self, id: DownloadId) {
+            self.mgr.remove(id, false);
+        }
+        pub fn remove_completed(&self) {
+            self.mgr.remove_completed();
+        }
+        pub fn start_all(&self) {
+            self.mgr.start_all();
+        }
+        pub fn pause_all(&self) {
+            self.mgr.pause_all();
+        }
+        pub fn events(&self) -> usize {
+            self.mgr.take_events().len()
+        }
+    }
+}
+
+#[cfg(not(feature = "engine"))]
+pub struct EngineLink {
+    pub dir: PathBuf,
+}
+
+#[cfg(not(feature = "engine"))]
+impl EngineLink {
+    pub fn open(_data_dir: Option<PathBuf>) -> Option<EngineLink> {
+        None
+    }
+    pub fn snapshot(&self) -> (Vec<DownloadRecord>, Vec<(DownloadId, f64)>) {
+        (Vec::new(), Vec::new())
+    }
+    pub fn add(&self, _url: &str) -> Option<DownloadId> {
+        None
+    }
+    pub fn start(&self, _id: DownloadId) {}
+    pub fn pause(&self, _id: DownloadId) {}
+    pub fn remove(&self, _id: DownloadId) {}
+    pub fn remove_completed(&self) {}
+    pub fn start_all(&self) {}
+    pub fn pause_all(&self) {}
+    pub fn events(&self) -> usize {
+        0
+    }
+}
+
+/// What the browser extension needs to know from Options, read from the
+/// engine's own settings (Program A's `api::config_json`).
+#[cfg(feature = "engine")]
+pub fn config_json() -> String {
+    let s = swiftget_engine::Settings::load(&swiftget_engine::manager::default_data_dir().join("settings.json"));
+    let split = |t: &str| t.split_whitespace().map(|x| x.to_string()).collect::<Vec<_>>();
+    serde_json::json!({
+        "ok": true,
+        "captureExts": split(&s.capture_exts.to_ascii_lowercase()),
+        "skipSites": split(&s.skip_sites),
+        "skipAddresses": s.skip_addresses,
+        "skipKey": s.skip_key,
+        "forceKey": s.force_key,
+        "mp3Kbps": s.mp3_kbps,
+        "torrents": s.torrent_main,
+        "panel": {
+            "enabled": s.panel_enabled,
+            "skipSites": split(&s.panel_skip_sites),
+            "minVideoKb": s.panel_min_video_kb,
+            "minAudioKb": s.panel_min_audio_kb,
+        },
+    })
+    .to_string()
+}
+
+/// Without the engine there are no Program A settings: empty lists.
+#[cfg(not(feature = "engine"))]
+pub fn config_json() -> String {
+    r#"{"ok":true,"captureExts":[],"skipSites":[],"skipAddresses":[],"skipKey":"","forceKey":"","mp3Kbps":0,"torrents":false,"panel":{"enabled":false,"skipSites":[],"minVideoKb":0,"minAudioKb":0}}"#.to_string()
+}
