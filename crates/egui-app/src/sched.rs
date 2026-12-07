@@ -89,9 +89,12 @@ pub fn paint(
     p.rect_stroke(panel, CornerRadius::ZERO, Stroke::new(1.0, Color32::from_rgb(0xc8, 0xc8, 0xc8)), StrokeKind::Inside);
     // the little clock over the panel
     let clock = Pos2::new(panel.left() + 22.0, panel.top() + 16.0);
-    p.circle_stroke(clock, 11.0, Stroke::new(1.8, Color32::from_rgb(0xc0, 0x8f, 0x8f)));
-    p.line_segment([clock, Pos2::new(clock.x, clock.y - 6.0)], Stroke::new(1.6, Color32::from_rgb(0xc0, 0x8f, 0x8f)));
-    p.line_segment([clock, Pos2::new(clock.x + 5.0, clock.y + 2.0)], Stroke::new(1.6, Color32::from_rgb(0xc0, 0x8f, 0x8f)));
+    crate::icons::msym::draw(
+        p,
+        Rect::from_center_size(clock, Vec2::splat(24.0)),
+        "schedule",
+        Color32::from_rgb(0xc0, 0x8f, 0x8f),
+    );
     let qtitle = galley(ctx, "Queues", met.font_ui, false);
     p.galley(Pos2::new(panel.center().x - qtitle.size().x * 0.5 + 10.0, panel.top() + 8.0), qtitle, pal.text);
 
@@ -463,16 +466,19 @@ fn spinner(p: &Painter, r: Rect, pal: &Palette) {
         CornerRadius::ZERO,
         Color32::from_rgb(0xf3, 0xf3, 0xf3),
     );
-    p.add(egui::Shape::convex_polygon(
-        vec![Pos2::new(x - 3.5, r.center().y - 1.5), Pos2::new(x + 3.5, r.center().y - 1.5), Pos2::new(x, r.center().y - 5.0)],
+    let _ = x;
+    crate::icons::msym::draw(
+        p,
+        Rect::from_center_size(Pos2::new(x, r.center().y - 4.0), Vec2::new(14.0, 10.0)),
+        "arrow_drop_up",
         pal.toolbar_arrow,
-        Stroke::NONE,
-    ));
-    p.add(egui::Shape::convex_polygon(
-        vec![Pos2::new(x - 3.5, r.center().y + 1.5), Pos2::new(x + 3.5, r.center().y + 1.5), Pos2::new(x, r.center().y + 5.0)],
+    );
+    crate::icons::msym::draw(
+        p,
+        Rect::from_center_size(Pos2::new(x, r.center().y + 4.0), Vec2::new(14.0, 10.0)),
+        "arrow_drop_down",
         pal.toolbar_arrow,
-        Stroke::NONE,
-    ));
+    );
 }
 
 fn button(ctx: &egui::Context, p: &Painter, r: Rect, label: &str, default: bool, pal: &Palette, met: &Metrics) {

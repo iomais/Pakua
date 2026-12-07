@@ -101,15 +101,7 @@ pub fn paint(
     field(ctx, p, rc(l.address), "", false, pal, met, false);
     // the arrow at the box's end: the last 20 addresses
     let arrow = Pos2::new(rc(l.address).right() - 10.0, rc(l.address).center().y);
-    p.add(egui::Shape::convex_polygon(
-        vec![
-            Pos2::new(arrow.x - 4.0, arrow.y - 2.0),
-            Pos2::new(arrow.x + 4.0, arrow.y - 2.0),
-            Pos2::new(arrow.x, arrow.y + 3.0),
-        ],
-        pal.toolbar_arrow,
-        Stroke::NONE,
-    ));
+    crate::icons::msym::draw(p, Rect::from_center_size(arrow, Vec2::new(16.0, 14.0)), "arrow_drop_down", pal.toolbar_arrow);
 
     // OK and Cancel
     button(ctx, p, rc(l.ok), "OK", true, pal, met);
