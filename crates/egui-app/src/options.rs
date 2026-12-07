@@ -520,6 +520,9 @@ pub enum Act {
     CategoryCombo,
     CategoryPick(usize),
     CategoryClose,
+    /// the Save to page's folder box (a live text field) and its Browse button
+    DirField,
+    DirBrowse,
     /// a button that answers with what it would do
     Info(&'static str),
     /// a radio on the Regional page, by its row
@@ -740,11 +743,15 @@ fn page_save_to(
     let browse = Rect::from_min_size(Pos2::new(grp.right() - 12.0 - 70.0, gy), Vec2::new(70.0, 21.0));
     let dir = Rect::from_min_size(Pos2::new(grp.left() + 10.0, gy), Vec2::new(grp.width() - 20.0 - 78.0, 21.0));
     field_like(p, dir, pal);
-    let dir_text = if st.dir.is_empty() { default_dir_text() } else { st.dir.clone() };
-    text_at(ctx, p, Pos2::new(dir.left() + 6.0, dir.center().y - 7.0), &dir_text, met.font_ui, pal.text, false);
-    hits.push((dir, Act::Info("The download folder is Program A's own; Browse needs A's folder picker.")));
+    // when he has typed a folder, the live text box on top of this draws it;
+    // until then the hint is painted here
+    if st.dir.is_empty() {
+        let hint = default_dir_text();
+        text_at(ctx, p, Pos2::new(dir.left() + 6.0, dir.center().y - 7.0), &hint, met.font_ui, pal.text_disabled, false);
+    }
+    hits.push((dir, Act::DirField));
     button(ctx, p, browse, "Browse", false, pal, met);
-    hits.push((browse, Act::Info("Browse for the download folder: not wired to Program A yet.")));
+    hits.push((browse, Act::DirBrowse));
     gy += 26.0;
     let c1 = Rect::from_min_size(Pos2::new(grp.left() + 10.0, gy + 1.0), Vec2::splat(13.0));
     checkbox(p, c1, st.save_checks[0], true, pal);

@@ -972,9 +972,31 @@ impl Skin {
                 // at any DPI, instead of on a second hit test of our own
                 let mut clicked: Option<crate::options::Act> = None;
                 for (i, (rect, act)) in hits.iter().enumerate() {
+                    // the Save to folder box is a text field, not a button
+                    if matches!(act, crate::options::Act::DirField) {
+                        continue;
+                    }
                     if ui.interact(*rect, ui.id().with(("opt", i)), egui::Sense::click()).clicked() {
                         clicked = Some(*act);
                     }
+                }
+                // the Save to page's folder box: typed straight in, and a folder
+                // that does not exist yet is fine - it is made at download time
+                if let Some((box_rect, _)) = hits
+                    .iter()
+                    .find(|(_, a)| matches!(a, crate::options::Act::DirField))
+                {
+                    let mut field_ui = ui.new_child(
+                        egui::UiBuilder::new()
+                            .max_rect(*box_rect)
+                            .layout(egui::Layout::left_to_right(egui::Align::Center)),
+                    );
+                    let edit_w = (box_rect.width() - 10.0).max(40.0);
+                    let edit = egui::TextEdit::singleline(&mut st.dir)
+                        .frame(egui::Frame::NONE)
+                        .desired_width(edit_w)
+                        .margin(egui::Margin::symmetric(4, 2));
+                    field_ui.add_sized([edit_w, box_rect.height()], edit);
                 }
                 if let Some(act) = clicked {
                     // anything but the list itself shuts it, without a change
@@ -1021,6 +1043,12 @@ impl Skin {
                             st.combo_open = None;
                         }
                         crate::options::Act::CategoryClose => st.combo_open = None,
+                        crate::options::Act::DirBrowse => {
+                            if let Some(dir) = crate::nativehost::pick_folder() {
+                                st.dir = dir.display().to_string();
+                            }
+                        }
+                        crate::options::Act::DirField => {}
                         crate::options::Act::Info(msg) => Skin::info_box("Pakua - Options", msg),
                         crate::options::Act::RegRadio(i) => st.reg_system = i == 0,
                         crate::options::Act::SitesRadio(i) => st.sites_cookie = i.min(1),
@@ -1100,6 +1128,12 @@ impl Skin {
                     e.show_complete_dialog = self.opts_state.checks[2];
                     if !self.opts_state.ua_auto && !self.opts_state.ua.trim().is_empty() {
                         e.user_agent = self.opts_state.ua.trim().to_string();
+                    }
+                    // the Save to folder, straight into A's own setting; an
+                    // empty box leaves A's choice alone
+                    let folder = self.opts_state.dir.trim().to_string();
+                    if !folder.is_empty() {
+                        e.download_dir = std::path::PathBuf::from(folder);
                     }
                     let ok = l.apply_settings(&e);
                     self.diag.write(&format!("options save ok={ok}"));
