@@ -1,4 +1,4 @@
-// Pakua Download – the classic download manager's extra windows:
+// Pakua – the classic download manager's extra windows:
 // Options, Scheduler (queues), File Properties, Columns, Category properties,
 // Find, Duplicate link, Shutdown countdown, Site Grabber / Download all
 // links, Tip of the day and Refresh download address.
@@ -913,7 +913,7 @@ export component ConfirmDialog inherits ThemedWindow {
 // ------------------------------------------------------------------ shut down / sleep countdown
 
 export component CountdownDialog inherits ThemedWindow {
-    title: @tr("Pakua Download");
+    title: @tr("Pakua");
     preferred-width: 420px;
     always-on-top: true;
     // always in front already; kept so every window can be brought forward the same way
@@ -936,7 +936,7 @@ export component CountdownDialog inherits ThemedWindow {
             color: Theme.ok;
         }
         Label {
-            text: @tr("Pakua Download will {} in {} seconds.", root.action-text, root.seconds-left);
+            text: @tr("Pakua will {} in {} seconds.", root.action-text, root.seconds-left);
             wrap: word-wrap;
         }
         if root.waiting-text != "": Label {
@@ -1228,7 +1228,7 @@ export component SchedulerDialog inherits ThemedWindow {
                         checked <=> root.wake;
                     }
                     CheckBox {
-                        text: @tr("Start the queue when Pakua Download starts");
+                        text: @tr("Start the queue when Pakua starts");
                         checked <=> root.on-startup;
                     }
                     Rectangle {
@@ -1261,7 +1261,7 @@ export component SchedulerDialog inherits ThemedWindow {
                             text: @tr("When the queue is done");
                         }
                         ComboBox {
-                            model: [@tr("Do nothing"), @tr("Exit Pakua Download"), @tr("Sleep"), @tr("Shut down the computer"), @tr("Hibernate")];
+                            model: [@tr("Do nothing"), @tr("Exit Pakua"), @tr("Sleep"), @tr("Shut down the computer"), @tr("Hibernate")];
                             current-index <=> root.when-done;
                         }
                         Rectangle {
@@ -1502,7 +1502,7 @@ export component GrabberDialog inherits ThemedWindow {
                     }
                 }
                 Hint {
-                    text: @tr("Some pages make their links only in the browser (with scripts, or as plain text). For them: open the page in the browser, right-click it and choose \"Download all links with Pakua Download\": every link you see there is collected.");
+                    text: @tr("Some pages make their links only in the browser (with scripts, or as plain text). For them: open the page in the browser, right-click it and choose \"Download all links with Pakua\": every link you see there is collected.");
                 }
                 HRow {
                     spacing: 8px;
@@ -1889,7 +1889,7 @@ export component RefreshDialog inherits ThemedWindow {
             overflow: elide;
         }
         Label {
-            text: @tr("1. Open the web page where you got this file.\n2. Click the download link there again (or start the video).\n3. Pakua Download takes the new address and continues from where it stopped.");
+            text: @tr("1. Open the web page where you got this file.\n2. Click the download link there again (or start the video).\n3. Pakua takes the new address and continues from where it stopped.");
             wrap: word-wrap;
         }
         if root.page != "": HRow {
@@ -1979,7 +1979,7 @@ export component SettingsDialog inherits ThemedWindow {
     // set for a moment so the window comes in front of the browser
     in property <bool> front;
     always-on-top: root.front;
-    title: @tr("Pakua Download – Options");
+    title: @tr("Pakua – Options");
     preferred-width: 820px;
     preferred-height: 600px;
 
@@ -2273,7 +2273,7 @@ export component SettingsDialog inherits ThemedWindow {
                         }
                     }
                     CheckBox {
-                        text: @tr("Launch Pakua Download on Windows startup");
+                        text: @tr("Launch Pakua on Windows startup");
                         checked <=> root.start-with-windows;
                     }
                     CheckBox {
@@ -2319,12 +2319,12 @@ export component SettingsDialog inherits ThemedWindow {
                         text: @tr("Browser integration");
                     }
                     Hint {
-                        text: @tr("Chrome and Edge: load the \"extension\" folder in chrome://extensions (Developer mode > Load unpacked). Downloads, videos and the right click menu then go to Pakua Download.");
+                        text: @tr("Chrome and Edge: load the \"extension\" folder in chrome://extensions (Developer mode > Load unpacked). Downloads, videos and the right click menu then go to Pakua.");
                     }
                     HRow {
                         spacing: 8px;
                         Button {
-                            text: @tr("Add Pakua Download to my browser…");
+                            text: @tr("Add Pakua to my browser…");
                             clicked => {
                                 root.open-extension-folder();
                             }
@@ -2350,7 +2350,7 @@ export component SettingsDialog inherits ThemedWindow {
                     HRow {
                         spacing: 8px;
                         Label {
-                            text: @tr("Hold this key to force Pakua Download to take a link");
+                            text: @tr("Hold this key to force Pakua to take a link");
                         }
                         ComboBox {
                             width: 100px;
@@ -3038,7 +3038,7 @@ export component SettingsDialog inherits ThemedWindow {
                         }
                     }
                     CheckBox {
-                        text: @tr("Always turn on the speed limiter when Pakua Download starts");
+                        text: @tr("Always turn on the speed limiter when Pakua starts");
                         checked <=> root.limiter-startup;
                     }
                     CheckBox {
@@ -3054,11 +3054,11 @@ export component SettingsDialog inherits ThemedWindow {
                     spacing: 10px;
                     alignment: start;
                     CheckBox {
-                        text: @tr("Make Pakua Download the main program for torrents");
+                        text: @tr("Make Pakua the main program for torrents");
                         checked <=> root.torrent-main;
                     }
                     Hint {
-                        text: @tr("On: magnet links and .torrent files open in Pakua Download, from the browser and from Windows. Off: they stay with the browser and your own torrent program.");
+                        text: @tr("On: magnet links and .torrent files open in Pakua, from the browser and from Windows. Off: they stay with the browser and your own torrent program.");
                     }
                     HRow {
                         spacing: 8px;
@@ -3787,7 +3787,7 @@ export component BrowserDialog inherits ThemedWindow {
     // set for a moment so the window comes in front of the browser
     in property <bool> front;
     always-on-top: root.front;
-    title: @tr("Add Pakua Download to your browser");
+    title: @tr("Add Pakua to your browser");
     preferred-width: 880px;
     in property <[BrowserRow]> browsers;
     in property <string> steps;
@@ -3897,7 +3897,7 @@ export component AboutDialog inherits ThemedWindow {
     // set for a moment so the window comes in front of the browser
     in property <bool> front;
     always-on-top: root.front;
-    title: @tr("About Pakua Download");
+    title: @tr("About Pakua");
     preferred-width: 420px;
     in property <string> version;
     callback open-link(string);
@@ -3914,7 +3914,7 @@ export component AboutDialog inherits ThemedWindow {
             }
         }
         Text {
-            text: "Pakua Download";
+            text: "Pakua";
             horizontal-alignment: center;
             font-size: 20px * Theme.font-scale;
             font-weight: 700;
@@ -3959,7 +3959,7 @@ export component AboutDialog inherits ThemedWindow {
             }
         }
         Text {
-            text: @tr("Download Pakua Download only from its official page.");
+            text: @tr("Download Pakua only from its official page.");
             horizontal-alignment: center;
             font-size: 11px * Theme.font-scale;
             color: Theme.muted;
@@ -3973,7 +3973,7 @@ export component AboutDialog inherits ThemedWindow {
             color: Theme.text;
         }
         Text {
-            text: @tr("Like Pakua Download? You can support its development:");
+            text: @tr("Like Pakua? You can support its development:");
             horizontal-alignment: center;
             font-size: 12px * Theme.font-scale;
             color: Theme.muted;
@@ -4277,7 +4277,7 @@ export component ClipDialog inherits ThemedWindow {
 export component SupportDialog inherits ThemedWindow {
     in property <bool> front;
     always-on-top: root.front;
-    title: @tr("Support Pakua Download");
+    title: @tr("Support Pakua");
     preferred-width: 460px;
     preferred-height: 250px;
     min-width: 400px;
@@ -4304,7 +4304,7 @@ export component SupportDialog inherits ThemedWindow {
                 horizontal-stretch: 1;
                 Text {
                     horizontal-alignment: Theme.rtl ? TextHorizontalAlignment.right : TextHorizontalAlignment.left;
-                    text: @tr("Did Pakua Download save you time?");
+                    text: @tr("Did Pakua save you time?");
                     font-size: 14px * Theme.font-scale;
                     font-weight: 700;
                     color: Theme.text;
@@ -4355,7 +4355,7 @@ export component SupportDialog inherits ThemedWindow {
 export component WhatsNewDialog inherits ThemedWindow {
     in property <bool> front;
     always-on-top: root.front;
-    title: @tr("What's new in Pakua Download");
+    title: @tr("What's new in Pakua");
     preferred-width: 560px;
     preferred-height: 560px;
     min-width: 440px;
@@ -4437,7 +4437,7 @@ export component WhatsNewDialog inherits ThemedWindow {
                 padding: 12px;
                 spacing: 8px;
                 Text {
-                    text: @tr("Pakua Download is free and has no ads. If it helps you and you would like to support its development, you can send a gift with PayPal or InstaPay. Thank you!");
+                    text: @tr("Pakua is free and has no ads. If it helps you and you would like to support its development, you can send a gift with PayPal or InstaPay. Thank you!");
                     color: Theme.text;
                     wrap: word-wrap;
                     horizontal-alignment: root.side;

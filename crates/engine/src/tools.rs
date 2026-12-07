@@ -1,6 +1,6 @@
-//! The helper programs that come with Pakua Download: yt-dlp (finds the video
+//! The helper programs that come with Pakua: yt-dlp (finds the video
 //! links) from its GitHub releases, and our own small ffmpeg build (joins video + audio, MP3; built by tools/ffmpeg/build.sh). They live in the "tools" folder
-//! of the install folder. Once a day, silently, Pakua Download checks for new
+//! of the install folder. Once a day, silently, Pakua checks for new
 //! versions and updates them, and puts them back if one went missing.
 
 use crate::http::SendOrdered;

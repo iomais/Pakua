@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Pakua Download's own small ffmpeg for Android: what the app uses of it
+# Pakua's own small ffmpeg for Android: what the app uses of it
 # (joining a video's picture and sound without re-encoding, turning sound
 # into MP3 with LAME, streams into MP4, cutting a part of a video). Plain
 # http only, no TLS: it reads a video part from the app's own address on

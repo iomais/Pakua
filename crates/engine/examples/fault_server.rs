@@ -1,4 +1,4 @@
-//! A web server that goes wrong on purpose, to try Pakua Download against it:
+//! A web server that goes wrong on purpose, to try Pakua against it:
 //!
 //! cargo run -p swiftget-engine --example fault_server -- [what...]
 //!   cut      every answer is cut after 200 KB (the first 20)

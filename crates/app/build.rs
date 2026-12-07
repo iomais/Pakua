@@ -20,8 +20,8 @@ fn main() {
         let version = env!("CARGO_PKG_VERSION");
         let mut res = winresource::WindowsResource::new();
         res.set_icon("icon.ico");
-        res.set("ProductName", "Pakua Download");
-        res.set("FileDescription", "Pakua Download");
+        res.set("ProductName", "Pakua");
+        res.set("FileDescription", "Pakua");
         res.set("CompanyName", "Pakua");
         res.set("LegalCopyright", "Copyright (C) 2026 Pakua");
         res.set("OriginalFilename", "Pakua.exe");
@@ -32,7 +32,7 @@ fn main() {
             r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <assembly xmlns="urn:schemas-microsoft-com:asm.v1" manifestVersion="1.0">
   <assemblyIdentity type="win32" name="Pakua.Pakua" version="1.0.0.0" processorArchitecture="*"/>
-  <description>Pakua Download - download manager</description>
+  <description>Pakua - download manager</description>
   <trustInfo xmlns="urn:schemas-microsoft-com:asm.v3">
     <security>
       <requestedPrivileges>

@@ -1,12 +1,12 @@
-﻿; Pakua Download — Windows installer (Inno Setup 6)
+﻿; Pakua — Windows installer (Inno Setup 6)
 ; Built automatically by BUILD.bat -> dist\Pakua-Setup.exe
 ;
 ; Installs for the current user (no admin needed) into
-;   %LOCALAPPDATA%\Programs\Pakua Download
+;   %LOCALAPPDATA%\Programs\Pakua
 ; so yt-dlp can update itself. Adds a Start Menu folder, an optional desktop
 ; shortcut, "start with Windows", and a normal uninstaller.
 
-#define MyAppName "Pakua Download"
+#define MyAppName "Pakua"
 #define MyAppExe "Pakua.exe"
 ; BUILD.bat passes the version of Cargo.toml: /DMyAppVersion=1.0.1
 ; the files that go into the setup (gathered by BUILD.bat / the CI)
@@ -23,7 +23,7 @@ AppName={#MyAppName}
 AppVersion={#MyAppVersion}
 AppVerName={#MyAppName} {#MyAppVersion}
 AppPublisher=Pakua
-DefaultDirName={localappdata}\Programs\Pakua Download
+DefaultDirName={localappdata}\Programs\Pakua
 DefaultGroupName={#MyAppName}
 DisableProgramGroupPage=yes
 PrivilegesRequired=lowest
@@ -45,7 +45,7 @@ SetupIconFile=..\crates\app\icon.ico
 UninstallDisplayIcon={app}\{#MyAppExe}
 VersionInfoVersion={#MyAppVersion}
 VersionInfoCompany=Pakua
-VersionInfoDescription=Pakua Download Setup
+VersionInfoDescription=Pakua Setup
 VersionInfoProductName={#MyAppName}
 VersionInfoProductVersion={#MyAppVersion}
 VersionInfoCopyright=Copyright (C) 2026 Pakua
@@ -87,66 +87,66 @@ Name: "tr"; MessagesFile: "compiler:Languages\Turkish.isl"
 en.GroupShortcuts=Shortcuts:
 en.TaskDesktop=Create a desktop shortcut
 en.GroupStartup=Startup:
-en.TaskAutostart=Start Pakua Download when Windows starts (recommended)
+en.TaskAutostart=Start Pakua when Windows starts (recommended)
 en.GroupTorrents=Torrents:
-en.TaskTorrents=Make Pakua Download the main program for torrents (.torrent files and magnet links)
-en.RunNow=Open Pakua Download now
+en.TaskTorrents=Make Pakua the main program for torrents (.torrent files and magnet links)
+en.RunNow=Open Pakua now
 en.SystemFiles=Installing required system files...
 ar.GroupShortcuts=الاختصارات:
 ar.TaskDesktop=إنشاء اختصار على سطح المكتب
 ar.GroupStartup=بدء التشغيل:
-ar.TaskAutostart=تشغيل Pakua Download مع بدء Windows (مُستحسن)
+ar.TaskAutostart=تشغيل Pakua مع بدء Windows (مُستحسن)
 ar.GroupTorrents=التورنت:
-ar.TaskTorrents=جعل Pakua Download البرنامج الرئيسي للتورنت (ملفات ‎.torrent وروابط magnet)
-ar.RunNow=فتح Pakua Download الآن
+ar.TaskTorrents=جعل Pakua البرنامج الرئيسي للتورنت (ملفات ‎.torrent وروابط magnet)
+ar.RunNow=فتح Pakua الآن
 ar.SystemFiles=جارٍ تثبيت ملفات النظام المطلوبة...
 fr.GroupShortcuts=Raccourcis :
 fr.TaskDesktop=Créer un raccourci sur le Bureau
 fr.GroupStartup=Démarrage :
-fr.TaskAutostart=Lancer Pakua Download au démarrage de Windows (recommandé)
+fr.TaskAutostart=Lancer Pakua au démarrage de Windows (recommandé)
 fr.GroupTorrents=Torrents :
-fr.TaskTorrents=Faire d'Pakua Download le programme principal pour les torrents (fichiers .torrent et liens magnet)
-fr.RunNow=Ouvrir Pakua Download maintenant
+fr.TaskTorrents=Faire d'Pakua le programme principal pour les torrents (fichiers .torrent et liens magnet)
+fr.RunNow=Ouvrir Pakua maintenant
 fr.SystemFiles=Installation des fichiers système nécessaires...
 de.GroupShortcuts=Verknüpfungen:
 de.TaskDesktop=Desktop-Verknüpfung erstellen
 de.GroupStartup=Systemstart:
-de.TaskAutostart=Pakua Download beim Start von Windows starten (empfohlen)
+de.TaskAutostart=Pakua beim Start von Windows starten (empfohlen)
 de.GroupTorrents=Torrents:
-de.TaskTorrents=Pakua Download zum Hauptprogramm für Torrents machen (.torrent-Dateien und Magnet-Links)
-de.RunNow=Pakua Download jetzt öffnen
+de.TaskTorrents=Pakua zum Hauptprogramm für Torrents machen (.torrent-Dateien und Magnet-Links)
+de.RunNow=Pakua jetzt öffnen
 de.SystemFiles=Benötigte Systemdateien werden installiert...
 es.GroupShortcuts=Accesos directos:
 es.TaskDesktop=Crear un acceso directo en el escritorio
 es.GroupStartup=Inicio:
-es.TaskAutostart=Iniciar Pakua Download al iniciar Windows (recomendado)
+es.TaskAutostart=Iniciar Pakua al iniciar Windows (recomendado)
 es.GroupTorrents=Torrents:
-es.TaskTorrents=Hacer de Pakua Download el programa principal para torrents (archivos .torrent y enlaces magnet)
-es.RunNow=Abrir Pakua Download ahora
+es.TaskTorrents=Hacer de Pakua el programa principal para torrents (archivos .torrent y enlaces magnet)
+es.RunNow=Abrir Pakua ahora
 es.SystemFiles=Instalando los archivos del sistema necesarios...
 pt.GroupShortcuts=Atalhos:
 pt.TaskDesktop=Criar um atalho na área de trabalho
 pt.GroupStartup=Inicialização:
-pt.TaskAutostart=Iniciar o Pakua Download com o Windows (recomendado)
+pt.TaskAutostart=Iniciar o Pakua com o Windows (recomendado)
 pt.GroupTorrents=Torrents:
-pt.TaskTorrents=Tornar o Pakua Download o programa principal para torrents (arquivos .torrent e links magnet)
-pt.RunNow=Abrir o Pakua Download agora
+pt.TaskTorrents=Tornar o Pakua o programa principal para torrents (arquivos .torrent e links magnet)
+pt.RunNow=Abrir o Pakua agora
 pt.SystemFiles=Instalando os arquivos de sistema necessários...
 ru.GroupShortcuts=Ярлыки:
 ru.TaskDesktop=Создать ярлык на рабочем столе
 ru.GroupStartup=Автозапуск:
-ru.TaskAutostart=Запускать Pakua Download вместе с Windows (рекомендуется)
+ru.TaskAutostart=Запускать Pakua вместе с Windows (рекомендуется)
 ru.GroupTorrents=Торренты:
-ru.TaskTorrents=Сделать Pakua Download основной программой для торрентов (файлы .torrent и magnet-ссылки)
-ru.RunNow=Открыть Pakua Download сейчас
+ru.TaskTorrents=Сделать Pakua основной программой для торрентов (файлы .torrent и magnet-ссылки)
+ru.RunNow=Открыть Pakua сейчас
 ru.SystemFiles=Установка необходимых системных файлов...
 tr.GroupShortcuts=Kısayollar:
 tr.TaskDesktop=Masaüstü kısayolu oluştur
 tr.GroupStartup=Başlangıç:
-tr.TaskAutostart=Pakua Download'ı Windows ile başlat (önerilir)
+tr.TaskAutostart=Pakua'ı Windows ile başlat (önerilir)
 tr.GroupTorrents=Torrentler:
-tr.TaskTorrents=Pakua Download'ı torrentler için ana program yap (.torrent dosyaları ve magnet bağlantıları)
-tr.RunNow=Pakua Download'ı şimdi aç
+tr.TaskTorrents=Pakua'ı torrentler için ana program yap (.torrent dosyaları ve magnet bağlantıları)
+tr.RunNow=Pakua'ı şimdi aç
 tr.SystemFiles=Gerekli sistem dosyaları yükleniyor...
 
 [Tasks]
@@ -214,15 +214,15 @@ Root: HKCU; Subkey: "Software\Pakua\Pakua"; ValueType: string; ValueName: "Autos
 ; removed with the program (the value the program added)
 Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: none; ValueName: "Pakua"; Flags: uninsdeletevalue dontcreatekey
 ; the browsers' entry for the program's helper (the program fills it in at
-; start): gone again when Pakua Download is removed
+; start): gone again when Pakua is removed
 Root: HKCU; Subkey: "Software\Google\Chrome\NativeMessagingHosts\com.pakua.download"; ValueType: none; Flags: uninsdeletekey
 Root: HKCU; Subkey: "Software\Chromium\NativeMessagingHosts\com.pakua.download"; ValueType: none; Flags: uninsdeletekey
 Root: HKCU; Subkey: "Software\Microsoft\Edge\NativeMessagingHosts\com.pakua.download"; ValueType: none; Flags: uninsdeletekey
 Root: HKCU; Subkey: "Software\BraveSoftware\Brave-Browser\NativeMessagingHosts\com.pakua.download"; ValueType: none; Flags: uninsdeletekey
 Root: HKCU; Subkey: "Software\Mozilla\NativeMessagingHosts\com.pakua.download"; ValueType: none; Flags: uninsdeletekey
-; "Open Pakua Download" in the browser add-in (pakua-download://open). The
+; "Open Pakua" in the browser add-in (pakua-download://open). The
 ; address given by the browser is never passed to the program.
-Root: HKCU; Subkey: "Software\Classes\pakua-download"; ValueType: string; ValueName: ""; ValueData: "URL:Pakua Download"; Flags: uninsdeletekey
+Root: HKCU; Subkey: "Software\Classes\pakua-download"; ValueType: string; ValueName: ""; ValueData: "URL:Pakua"; Flags: uninsdeletekey
 Root: HKCU; Subkey: "Software\Classes\pakua-download"; ValueType: string; ValueName: "URL Protocol"; ValueData: ""
 Root: HKCU; Subkey: "Software\Classes\pakua-download\DefaultIcon"; ValueType: string; ValueName: ""; ValueData: "{app}\{#MyAppExe},0"
 Root: HKCU; Subkey: "Software\Classes\pakua-download\shell\open\command"; ValueType: string; ValueName: ""; ValueData: """{app}\{#MyAppExe}"" --from-browser"

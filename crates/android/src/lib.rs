@@ -1,4 +1,4 @@
-//! Pakua Download for Android: the same download engine as the Windows
+//! Pakua for Android: the same download engine as the Windows
 //! program, called by the app (Kotlin) through JNI.
 //!
 //! The app's `com.pakua.download.engine.Engine` object declares these
@@ -620,7 +620,7 @@ pub extern "system" fn Java_com_pakua_download_engine_Engine_updateDownload<'l>(
     };
     // only addresses of our own repository
     if !r.url.starts_with(&format!("https://github.com/{}/", selfupdate::REPO)) {
-        return jtext(&mut env, "!the update is not on Pakua Download's own page");
+        return jtext(&mut env, "!the update is not on Pakua's own page");
     }
     UPDATE_DONE.store(0, Ordering::Relaxed);
     UPDATE_TOTAL.store(0, Ordering::Relaxed);

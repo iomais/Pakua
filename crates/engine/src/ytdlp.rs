@@ -915,7 +915,7 @@ fn login_wall(msg: &str) -> bool {
 
 /// The error shown when a video needs a login or an age check and no
 /// cookies of the browser help.
-pub const LOGIN_NEEDED: &str = "this video needs a login or an age check: open it once in the browser where you are signed in (with the Pakua Download extension), then try again";
+pub const LOGIN_NEEDED: &str = "this video needs a login or an age check: open it once in the browser where you are signed in (with the Pakua extension), then try again";
 
 fn with_cookies<T>(
     page_url: &str,
@@ -1039,7 +1039,7 @@ fn resolve_now(page_url: &str, cookies: Option<&[BrowserCookie]>, referer: Optio
     // see a file shared with the user)
     let drive = drive_file_id(page_url);
     let tool = find_tool("yt-dlp")
-        .ok_or_else(|| anyhow!("yt-dlp.exe is missing. Pakua Download gets it by itself in a minute (internet needed), then try again"));
+        .ok_or_else(|| anyhow!("yt-dlp.exe is missing. Pakua gets it by itself in a minute (internet needed), then try again"));
     let cookies = cookies.filter(|c| !c.is_empty());
     // a YouTube Kids address is the same video on YouTube (yt-dlp knows no
     // YouTube Kids pages)

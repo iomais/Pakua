@@ -133,7 +133,7 @@ file; a release only happens when the user says so.
   (cannot be tested on a virtual display with no window manager).
 - Title-bar drag on the main window and on every child window.
 - Add Torrent icon: B's magnet (horseshoe tilted 45 degrees, squared poles).
-- Scheduler check boxes: "Start download on Pakua Download startup" and "Wake
+- Scheduler check boxes: "Start download on Pakua startup" and "Wake
   the computer to run this queue" toggle on screen (pixel diff on the box
   itself). Verified on a virtual display.
 - List selection, all verified on screen with pixel diffs: click picks one,

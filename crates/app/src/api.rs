@@ -14,7 +14,7 @@ use std::time::Duration;
 use tiny_http::{Header, Method, Request, Response, Server};
 
 /// Addresses the user chose to download with the browser itself (the server
-/// refused Pakua Download): the extension leaves them to the browser once.
+/// refused Pakua): the extension leaves them to the browser once.
 static FOR_BROWSER: std::sync::Mutex<Vec<(String, std::time::Instant)>> = std::sync::Mutex::new(Vec::new());
 
 /// Version of the browser add-in that ships with this program.
@@ -113,7 +113,7 @@ struct ResolveRequest {
     referer: Option<String>,
 }
 
-/// "Download all links with Pakua Download" from the browser's right click menu.
+/// "Download all links with Pakua" from the browser's right click menu.
 #[derive(Debug, Clone, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct LinksRequest {
@@ -147,7 +147,7 @@ pub enum ApiEvent {
     /// the setup of a new version wants the program closed (it saves
     /// everything first; the downloads go on after the update)
     Quit,
-    /// the Pakua Download add-on in Firefox is older than this program
+    /// the Pakua add-on in Firefox is older than this program
     /// (Firefox keeps its own copy): offer to put the new one in
     OldFirefoxAddon,
     /// a download handed over on the command line of another start
@@ -227,7 +227,7 @@ pub fn bind(port: u16) -> Result<Server, String> {
     Server::http(("127.0.0.1", port)).map_err(|e| e.to_string())
 }
 
-/// Another Pakua Download is already running: hand it the torrent to open.
+/// Another Pakua is already running: hand it the torrent to open.
 pub fn notify_open_torrent(port: u16, source: &str) -> bool {
     let Ok(mut s) = TcpStream::connect_timeout(&([127, 0, 0, 1], port).into(), Duration::from_millis(800)) else {
         return false;

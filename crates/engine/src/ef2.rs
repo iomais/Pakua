@@ -1,5 +1,5 @@
 //! Download lists in the .ef2 list format, so lists move between
-//! Pakua Download and other download managers:
+//! Pakua and other download managers:
 //!
 //! ```text
 //! <

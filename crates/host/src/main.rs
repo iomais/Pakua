@@ -1,4 +1,4 @@
-//! The small helper the browser itself starts for the Pakua Download add-in
+//! The small helper the browser itself starts for the Pakua add-in
 //! ("native messaging"). The add-in talks to it through the browser, never
 //! over the network, so nothing the browser does about web pages reaching
 //! this computer (and no port another program or Windows keeps) can stop it.
@@ -171,7 +171,7 @@ fn answer(place: &Place, msg: &Value) -> Value {
     }
 }
 
-/// Opens Pakua Download (out of sight: the window of the download comes) and
+/// Opens Pakua (out of sight: the window of the download comes) and
 /// waits until it answers.
 fn open_program(place: &Place) -> bool {
     // two requests at once: the program is opened once

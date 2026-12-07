@@ -1,4 +1,4 @@
-Pakua Download uses the following open source components.
+Pakua uses the following open source components.
 
 Slint (user interface toolkit) - https://slint.dev
   Used under the Slint Royalty-free Desktop, Mobile, and Web Applications License 2.0.
@@ -13,9 +13,9 @@ QuickJS-NG - https://github.com/quickjs-ng/quickjs
   video needs it (yt-dlp runs YouTube's player script with it).
 
 FFmpeg - https://github.com/FFmpeg/FFmpeg
-  The ffmpeg program in the "tools" folder is Pakua Download's own small build
+  The ffmpeg program in the "tools" folder is Pakua's own small build
   of the unmodified FFmpeg sources (version in ffmpeg-version.txt), made with
-  tools/ffmpeg/build.sh from the Pakua Download sources. It is licensed under
+  tools/ffmpeg/build.sh from the Pakua sources. It is licensed under
   the GNU Lesser General Public License version 3 or later (see
   ffmpeg-LICENSE.txt in the "tools" folder).
 

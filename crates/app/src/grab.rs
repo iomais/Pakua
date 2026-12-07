@@ -236,7 +236,7 @@ pub(crate) fn open_grabber(ui: &Ui) {
     open_window!(d);
 }
 
-/// "Download all links with Pakua Download" from the browser.
+/// "Download all links with Pakua" from the browser.
 pub(crate) fn open_links(ui: &Ui, l: api::LinksRequest) {
     let Some(d) = ui.grabber.upgrade() else { return };
     reset(ui, &d, true);
@@ -327,7 +327,7 @@ pub(crate) fn poll(ui: &Ui) {
             text += &tf("  ·  {} pages refused by the site", &[&failed]);
         }
         if finished && p.made_by_scripts.load(Ordering::Relaxed) {
-            text += &t("  ·  This page makes its links in the browser: open it there and use right-click > \"Download all links with Pakua Download\" to get all of them.");
+            text += &t("  ·  This page makes its links in the browser: open it there and use right-click > \"Download all links with Pakua\" to get all of them.");
         }
         d.set_progress_text(text.into());
     }

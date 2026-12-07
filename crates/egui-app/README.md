@@ -1,7 +1,7 @@
 # Pakua
 
 Program B's look (Mister Download Manager's IDM-classic theme), drawn with egui/eframe,
-over Program A's download model (Program A is the original `Pakua Download`). This is a
+over Program A's download model (Program A is the original `Pakua`). This is a
 **standalone prototype**: it does not modify A, and it does not copy any of B's source.
 
 The program is called **Pakua** (Swahili for "download"). Nothing of the old name is left: the crates are `pakua` and `pakua-host`, the data

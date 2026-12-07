@@ -3,7 +3,7 @@ name = "pakua-host"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
-description = "Pakua Download – the helper the browser starts to talk to the program (no port in the browser)"
+description = "Pakua – the helper the browser starts to talk to the program (no port in the browser)"
 
 [dependencies]
 serde_json.workspace = true

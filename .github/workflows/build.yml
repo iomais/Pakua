@@ -1,4 +1,4 @@
-name: Build Pakua Download for Windows
+name: Build Pakua for Windows
 
 # Every push: build and keep the result as an artifact.
 # A push to main whose commit message contains [release] also publishes a
@@ -10,7 +10,7 @@ on:
   workflow_dispatch:
 
 jobs:
-  # Pakua Download's own small ffmpeg (tools/ffmpeg/build.sh): built from the
+  # Pakua's own small ffmpeg (tools/ffmpeg/build.sh): built from the
   # official sources, both checked (exact commit / SHA-256), kept in the cache
   # until the script or a version changes
   ffmpeg:
@@ -107,7 +107,7 @@ jobs:
           path: ffmpeg-legacy-out
           retention-days: 3
 
-  # Pakua Download for Windows 7 / 8 / 8.1: one 32-bit program from the same
+  # Pakua for Windows 7 / 8 / 8.1: one 32-bit program from the same
   # code (tools/legacy/build.sh). The setup is made by the windows job.
   legacy:
     needs: ffmpeg-legacy
@@ -158,7 +158,7 @@ jobs:
         with:
           name: legacy-stage
           path: build-cache/legacy-stage
-      - name: Check our ffmpeg (everything Pakua Download asks of it)
+      - name: Check our ffmpeg (everything Pakua asks of it)
         shell: pwsh
         run: |
           $ff = "ffmpeg-out/ffmpeg.exe"; $t = "ffmpeg-test"
@@ -337,6 +337,6 @@ jobs:
           $sums = foreach ($f in $files) { "{0}  {1}" -f (Get-FileHash $f -Algorithm SHA256).Hash.ToLower(), (Split-Path $f -Leaf) }
           [IO.File]::WriteAllText("$PWD/dist/SHA256SUMS.txt", (($sums -join "`n") + "`n"))
           $files += "dist/SHA256SUMS.txt"
-          gh release create "v$env:VERSION" @files --repo "${{ github.repository }}" --target "${{ github.sha }}" --title "Pakua Download $env:VERSION" --notes "Pakua Download $env:VERSION" --latest
+          gh release create "v$env:VERSION" @files --repo "${{ github.repository }}" --target "${{ github.sha }}" --title "Pakua $env:VERSION" --notes "Pakua $env:VERSION" --latest
           if ($LASTEXITCODE -ne 0) { throw "could not create the release" }
           # older releases stay as they are (a way back, and their links keep working)

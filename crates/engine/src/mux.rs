@@ -153,7 +153,7 @@ pub fn merge(
 }
 
 /// What to say when our ffmpeg.exe is not there (it comes with the setup).
-pub const MISSING: &str = "ffmpeg.exe is missing from the \"tools\" folder of Pakua Download and could not be downloaded again (no internet, or an antivirus removes it): install Pakua Download again, or allow ffmpeg.exe in the antivirus";
+pub const MISSING: &str = "ffmpeg.exe is missing from the \"tools\" folder of Pakua and could not be downloaded again (no internet, or an antivirus removes it): install Pakua again, or allow ffmpeg.exe in the antivirus";
 
 /// A joined stream (HLS, a .ts file) into an ordinary MP4 file: plays in
 /// every player, with seeking. Nothing is re-encoded.

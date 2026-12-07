@@ -45,12 +45,12 @@ Section "Pakua" SecMain
   ; elevation prompt
   SetShellVarContext all
 
-  ; an earlier build installed itself as "Pakua Download": take its shortcuts
+  ; an earlier build installed itself as "Pakua": take its shortcuts
   ; and its registry entries away so there is one program, not two
-  Delete "$DESKTOP\Pakua Download.lnk"
-  Delete "$SMPROGRAMS\Pakua Download\Pakua Download.lnk"
-  Delete "$SMPROGRAMS\Pakua Download\Uninstall Pakua Download.lnk"
-  RMDir "$SMPROGRAMS\Pakua Download"
+  Delete "$DESKTOP\Pakua.lnk"
+  Delete "$SMPROGRAMS\Pakua\Pakua.lnk"
+  Delete "$SMPROGRAMS\Pakua\Uninstall Pakua.lnk"
+  RMDir "$SMPROGRAMS\Pakua"
   DeleteRegKey HKLM "Software\Microsoft\Windows\CurrentVersion\Uninstall\Pakua"
   DeleteRegKey HKLM "Software\Pakua\Pakua"
 

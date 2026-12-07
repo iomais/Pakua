@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Builds Pakua Download's own small ffmpeg.exe for 64-bit Windows: only what the
+# Builds Pakua's own small ffmpeg.exe for 64-bit Windows: only what the
 # program uses (joining video + sound without re-encoding, the "play while
 # downloading" preview, turning streams into MP4, MP3 files with LAME, and
 # "Download a part of a video": the part is read from the program itself on
@@ -75,7 +75,7 @@ mkdir -p "$WORK/ff" && cd "$WORK/ff"
 make -j"$JOBS" ffmpeg.exe >"$WORK/make.log" 2>&1 || { tail -40 "$WORK/make.log"; exit 1; }
 $HOST-strip -o "$OUT/ffmpeg.exe" ffmpeg.exe
 # what the build contains, next to the program (and the licences)
-{ echo "Pakua Download's own ffmpeg build"; echo "ffmpeg $(cat "$FF_SRC/RELEASE" 2>/dev/null)"; echo; grep -m1 "^  *--" "$WORK/configure.log" >/dev/null || true; ./ffmpeg.exe -version 2>/dev/null | head -1 || true; } >/dev/null
+{ echo "Pakua's own ffmpeg build"; echo "ffmpeg $(cat "$FF_SRC/RELEASE" 2>/dev/null)"; echo; grep -m1 "^  *--" "$WORK/configure.log" >/dev/null || true; ./ffmpeg.exe -version 2>/dev/null | head -1 || true; } >/dev/null
 cp "$FF_SRC/COPYING.LGPLv3" "$OUT/ffmpeg-LICENSE.txt"
 cp "$LAME_SRC/COPYING" "$OUT/lame-COPYING.txt"
 cp "$H264_SRC/LICENSE" "$OUT/openh264-LICENSE.txt"

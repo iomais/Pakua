@@ -1,4 +1,4 @@
-name: Build Pakua Download for Android
+name: Build Pakua for Android
 
 # The Android app (android/, crates/android): a test APK as an artifact of
 # every push to the android branch.
@@ -77,7 +77,7 @@ jobs:
         run: |
           if [ ! -f ~/pakua-test.keystore ]; then
             keytool -genkeypair -keystore ~/pakua-test.keystore -storepass android -keypass android \
-              -alias pakua-test -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Pakua Download test build"
+              -alias pakua-test -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Pakua test build"
           fi
           echo "PAKUA_TEST_KEYSTORE=$HOME/pakua-test.keystore" >> "$GITHUB_ENV"
       - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
@@ -181,8 +181,8 @@ jobs:
             test "$(jq -r .version keep/version-legacy.json)" = "${FROM#v}"
             grep -q "\"version\": \"${FROM#v}\"" keep/firefox-updates.json
             # a draft: hidden from people and from the programs until published
-            gh release create "$TAG" -R "$R" --draft --target "$GITHUB_SHA" --title "Pakua Download ${TAG#v}" \
-              --notes "$(printf 'Pakua Download %s\n\nتحديث لنسخة الأندرويد. نسخ الويندوز وإضافة فايرفوكس كما هي في %s.\n\nAndroid update. The Windows versions and the Firefox add-on are the same as in %s.\n' "${TAG#v}" "${FROM#v}" "${FROM#v}")"
+            gh release create "$TAG" -R "$R" --draft --target "$GITHUB_SHA" --title "Pakua ${TAG#v}" \
+              --notes "$(printf 'Pakua %s\n\nتحديث لنسخة الأندرويد. نسخ الويندوز وإضافة فايرفوكس كما هي في %s.\n\nAndroid update. The Windows versions and the Firefox add-on are the same as in %s.\n' "${TAG#v}" "${FROM#v}" "${FROM#v}")"
             cp android-release/Pakua-Android.apk android-release/version-android.json keep/
             (cd keep && sha256sum Pakua-Android.apk version-android.json >> SHA256SUMS.txt && cat SHA256SUMS.txt)
             gh release upload "$TAG" -R "$R" keep/*

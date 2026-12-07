@@ -1,4 +1,4 @@
-//! New versions of Pakua Download itself.
+//! New versions of Pakua itself.
 //!
 //! Every release on GitHub carries two files:
 //!
@@ -148,7 +148,7 @@ pub fn parse(text: &str) -> anyhow::Result<Release> {
 pub fn parse_signed(text: &str) -> anyhow::Result<Release> {
     let r = parse(text)?;
     if !signature_ok(&r, UPDATE_PUBLIC_KEY) {
-        anyhow::bail!("the update is not signed by Pakua Download, so it is not installed");
+        anyhow::bail!("the update is not signed by Pakua, so it is not installed");
     }
     Ok(r)
 }

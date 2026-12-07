@@ -127,8 +127,8 @@ msgstr "Удалить категорию"
 msgid "Properties…"
 msgstr "Свойства…"
 
-msgid "Pakua Download"
-msgstr "Pakua Download"
+msgid "Pakua"
+msgstr "Pakua"
 
 msgid "File Name"
 msgstr "Имя файла"
@@ -268,8 +268,8 @@ msgstr "Спящий режим"
 msgid "Hibernate"
 msgstr "Гибернация"
 
-msgid "Exit Pakua Download"
-msgstr "Выйти из Pakua Download"
+msgid "Exit Pakua"
+msgstr "Выйти из Pakua"
 
 msgid "Scheduler…"
 msgstr "Планировщик…"
@@ -364,8 +364,8 @@ msgstr "Оформление…"
 msgid "Help"
 msgstr "Справка"
 
-msgid "Add Pakua Download to my browser…"
-msgstr "Добавить Pakua Download в мой браузер…"
+msgid "Add Pakua to my browser…"
+msgstr "Добавить Pakua в мой браузер…"
 
 msgid "Tip of the day…"
 msgstr "Совет дня…"
@@ -376,8 +376,8 @@ msgstr "Проверить обновления"
 msgid "Check for updates (video downloader)"
 msgstr "Проверить обновления (загрузчик видео)"
 
-msgid "About Pakua Download"
-msgstr "О программе Pakua Download"
+msgid "About Pakua"
+msgstr "О программе Pakua"
 
 msgid "Add URL"
 msgstr "Добавить URL"
@@ -802,8 +802,8 @@ msgstr "Больше не задавать этот вопрос"
 msgid "All downloads are finished."
 msgstr "Все загрузки завершены."
 
-msgid "Pakua Download will {} in {} seconds."
-msgstr "Pakua Download: {} через {} с."
+msgid "Pakua will {} in {} seconds."
+msgstr "Pakua: {} через {} с."
 
 msgid "Now"
 msgstr "Сейчас"
@@ -853,8 +853,8 @@ msgstr "Вс"
 msgid "Wake the computer from sleep to start it"
 msgstr "Выводить компьютер из сна для запуска"
 
-msgid "Start the queue when Pakua Download starts"
-msgstr "Запускать очередь при запуске Pakua Download"
+msgid "Start the queue when Pakua starts"
+msgstr "Запускать очередь при запуске Pakua"
 
 msgid "Stop the queue at"
 msgstr "Остановить очередь в"
@@ -910,8 +910,8 @@ msgstr "https://example.com/gallery/"
 msgid "Start exploring"
 msgstr "Начать обход"
 
-msgid "Some pages make their links only in the browser (with scripts, or as plain text). For them: open the page in the browser, right-click it and choose \"Download all links with Pakua Download\": every link you see there is collected."
-msgstr "Некоторые страницы создают ссылки только в браузере (скриптами или простым текстом). Для них: откройте страницу в браузере, щёлкните правой кнопкой и выберите \"Download all links with Pakua Download\": будет собрана каждая видимая ссылка."
+msgid "Some pages make their links only in the browser (with scripts, or as plain text). For them: open the page in the browser, right-click it and choose \"Download all links with Pakua\": every link you see there is collected."
+msgstr "Некоторые страницы создают ссылки только в браузере (скриптами или простым текстом). Для них: откройте страницу в браузере, щёлкните правой кнопкой и выберите \"Download all links with Pakua\": будет собрана каждая видимая ссылка."
 
 msgid "Get"
 msgstr "Собирать"
@@ -1018,8 +1018,8 @@ msgstr "Следующий совет"
 msgid "Refresh download address"
 msgstr "Обновить адрес загрузки"
 
-msgid "1. Open the web page where you got this file.\n2. Click the download link there again (or start the video).\n3. Pakua Download takes the new address and continues from where it stopped."
-msgstr "1. Откройте веб-страницу, откуда вы получили этот файл.\n2. Снова нажмите там ссылку для скачивания (или запустите видео).\n3. Pakua Download возьмёт новый адрес и продолжит с того места, где остановился."
+msgid "1. Open the web page where you got this file.\n2. Click the download link there again (or start the video).\n3. Pakua takes the new address and continues from where it stopped."
+msgstr "1. Откройте веб-страницу, откуда вы получили этот файл.\n2. Снова нажмите там ссылку для скачивания (или запустите видео).\n3. Pakua возьмёт новый адрес и продолжит с того места, где остановился."
 
 msgid "Open the page"
 msgstr "Открыть страницу"
@@ -1042,8 +1042,8 @@ msgstr "Не ждать"
 msgid "Play"
 msgstr "Воспроизвести"
 
-msgid "Pakua Download – Options"
-msgstr "Pakua Download – Параметры"
+msgid "Pakua – Options"
+msgstr "Pakua – Параметры"
 
 msgid "General"
 msgstr "Общие"
@@ -1093,8 +1093,8 @@ msgstr "Обзор…"
 msgid "Picture visibility"
 msgstr "Видимость изображения"
 
-msgid "Launch Pakua Download on Windows startup"
-msgstr "Запускать Pakua Download вместе с Windows"
+msgid "Launch Pakua on Windows startup"
+msgstr "Запускать Pakua вместе с Windows"
 
 msgid "Keep running next to the clock when the window is closed"
 msgstr "Оставаться рядом с часами при закрытии окна"
@@ -1123,8 +1123,8 @@ msgstr "Показать свойства"
 msgid "Browser integration"
 msgstr "Интеграция с браузером"
 
-msgid "Chrome and Edge: load the \"extension\" folder in chrome://extensions (Developer mode > Load unpacked). Downloads, videos and the right click menu then go to Pakua Download."
-msgstr "Chrome и Edge: загрузите папку \"extension\" в chrome://extensions (Режим разработчика > Загрузить распакованное расширение). Тогда загрузки, видео и меню правого щелчка пойдут в Pakua Download."
+msgid "Chrome and Edge: load the \"extension\" folder in chrome://extensions (Developer mode > Load unpacked). Downloads, videos and the right click menu then go to Pakua."
+msgstr "Chrome и Edge: загрузите папку \"extension\" в chrome://extensions (Режим разработчика > Загрузить распакованное расширение). Тогда загрузки, видео и меню правого щелчка пойдут в Pakua."
 
 msgid "Hold this key to let the browser download by itself"
 msgstr "Удерживайте эту клавишу, чтобы браузер скачивал сам"
@@ -1141,8 +1141,8 @@ msgstr "Shift"
 msgid "None"
 msgstr "Нет"
 
-msgid "Hold this key to force Pakua Download to take a link"
-msgstr "Удерживайте эту клавишу, чтобы Pakua Download обязательно взял ссылку"
+msgid "Hold this key to force Pakua to take a link"
+msgstr "Удерживайте эту клавишу, чтобы Pakua обязательно взял ссылку"
 
 msgid "Browser extension port"
 msgstr "Порт расширения браузера"
@@ -1366,8 +1366,8 @@ msgstr "Файлы .wav. Пусто = без звука для этого соб
 msgid "Turn the speed limiter on"
 msgstr "Включить ограничитель скорости"
 
-msgid "Always turn on the speed limiter when Pakua Download starts"
-msgstr "Всегда включать ограничитель при запуске Pakua Download"
+msgid "Always turn on the speed limiter when Pakua starts"
+msgstr "Всегда включать ограничитель при запуске Pakua"
 
 msgid "Limit only while I use the computer (full speed after a minute without the mouse or keyboard)"
 msgstr "Ограничивать только пока я пользуюсь компьютером (полная скорость после минуты без мыши и клавиатуры)"
@@ -1375,11 +1375,11 @@ msgstr "Ограничивать только пока я пользуюсь к�
 msgid "Every download can also have its own limit: its progress window > Speed Limiter tab."
 msgstr "У каждой загрузки может быть свой лимит: её окно хода загрузки > вкладка «Ограничитель скорости»."
 
-msgid "Make Pakua Download the main program for torrents"
-msgstr "Сделать Pakua Download основной программой для торрентов"
+msgid "Make Pakua the main program for torrents"
+msgstr "Сделать Pakua основной программой для торрентов"
 
-msgid "On: magnet links and .torrent files open in Pakua Download, from the browser and from Windows. Off: they stay with the browser and your own torrent program."
-msgstr "Вкл.: magnet-ссылки и файлы .torrent открываются в Pakua Download — из браузера и из Windows. Выкл.: они остаются браузеру и вашей программе для торрентов."
+msgid "On: magnet links and .torrent files open in Pakua, from the browser and from Windows. Off: they stay with the browser and your own torrent program."
+msgstr "Вкл.: magnet-ссылки и файлы .torrent открываются в Pakua — из браузера и из Windows. Выкл.: они остаются браузеру и вашей программе для торрентов."
 
 msgid "Keep sharing a finished torrent for (minutes)"
 msgstr "Раздавать завершённый торрент ещё (минут)"
@@ -1489,8 +1489,8 @@ msgstr "И субтитры"
 msgid "Not installed on this computer"
 msgstr "Не установлен на этом компьютере"
 
-msgid "Add Pakua Download to your browser"
-msgstr "Добавьте Pakua Download в браузер"
+msgid "Add Pakua to your browser"
+msgstr "Добавьте Pakua в браузер"
 
 msgid "Click your browser:"
 msgstr "Нажмите на свой браузер:"
@@ -1516,14 +1516,14 @@ msgstr "Автор: Pakua"
 msgid "Official download page (GitHub)"
 msgstr "Официальная страница загрузки (GitHub)"
 
-msgid "Download Pakua Download only from its official page."
-msgstr "Скачивайте Pakua Download только с официальной страницы."
+msgid "Download Pakua only from its official page."
+msgstr "Скачивайте Pakua только с официальной страницы."
 
 msgid "© Pakua Tech – All rights reserved"
 msgstr "© Pakua Tech – Все права защищены"
 
-msgid "Like Pakua Download? You can support its development:"
-msgstr "Нравится Pakua Download? Вы можете поддержать разработку:"
+msgid "Like Pakua? You can support its development:"
+msgstr "Нравится Pakua? Вы можете поддержать разработку:"
 
 msgid "Support with PayPal"
 msgstr "Поддержать через PayPal"
@@ -1585,11 +1585,11 @@ msgstr "Посмотреть часть"
 msgid "Download the part"
 msgstr "Скачать часть"
 
-msgid "Support Pakua Download"
-msgstr "Поддержать Pakua Download"
+msgid "Support Pakua"
+msgstr "Поддержать Pakua"
 
-msgid "Did Pakua Download save you time?"
-msgstr "Pakua Download сэкономил вам время?"
+msgid "Did Pakua save you time?"
+msgstr "Pakua сэкономил вам время?"
 
 msgid "It is free and has no ads. If you like, you can support its development with any amount."
 msgstr "Программа бесплатная и без рекламы. Если хотите, можете поддержать её развитие любой суммой."
@@ -1597,11 +1597,11 @@ msgstr "Программа бесплатная и без рекламы. Есл
 msgid "Not now"
 msgstr "Не сейчас"
 
-msgid "What's new in Pakua Download"
-msgstr "Что нового в Pakua Download"
+msgid "What's new in Pakua"
+msgstr "Что нового в Pakua"
 
-msgid "Pakua Download is free and has no ads. If it helps you and you would like to support its development, you can send a gift with PayPal or InstaPay. Thank you!"
-msgstr "Pakua Download бесплатный и без рекламы. Если он вам полезен и вы хотите поддержать разработку, можно отправить подарок через PayPal или InstaPay. Спасибо!"
+msgid "Pakua is free and has no ads. If it helps you and you would like to support its development, you can send a gift with PayPal or InstaPay. Thank you!"
+msgstr "Pakua бесплатный и без рекламы. Если он вам полезен и вы хотите поддержать разработку, можно отправить подарок через PayPal или InstaPay. Спасибо!"
 
 msgid "Hide"
 msgstr "Скрыть"

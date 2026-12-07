@@ -1,4 +1,4 @@
-/* Windows 7 / 8 / 8.1 build of Pakua Download (tools/legacy/build.sh).
+/* Windows 7 / 8 / 8.1 build of Pakua (tools/legacy/build.sh).
  *
  * A few libraries the program uses (Slint's window code, the `windows`
  * crate) call Windows functions that came with Windows 8 or 10. Windows 7

@@ -3,7 +3,7 @@ name = "pakua-android"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
-description = "Pakua Download for Android: the download engine, called from the app (JNI)"
+description = "Pakua for Android: the download engine, called from the app (JNI)"
 publish = false
 
 [lib]

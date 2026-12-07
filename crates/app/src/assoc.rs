@@ -1,10 +1,10 @@
-//! "Make Pakua Download the main program for torrents" (Options > Torrents):
-//! .torrent files and magnet: links of Windows open in Pakua Download, or
+//! "Make Pakua the main program for torrents" (Options > Torrents):
+//! .torrent files and magnet: links of Windows open in Pakua, or
 //! no more. The same keys the setup writes (its "Torrents" choice), in the
 //! user's own part of the registry (no administrator needed).
 
-/// On: Windows opens .torrent files and magnet: links with Pakua Download.
-/// Off: only what is Pakua Download's own goes (another program's choice
+/// On: Windows opens .torrent files and magnet: links with Pakua.
+/// Off: only what is Pakua's own goes (another program's choice
 /// stays as it is).
 pub(crate) fn torrents(on: bool) {
     #[cfg(windows)]

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Pakua Download for Windows 7 / 8 / 8.1 (32- and 64-bit): one 32-bit program
+# Pakua for Windows 7 / 8 / 8.1 (32- and 64-bit): one 32-bit program
 # built from the same code as the Windows 10 / 11 build, on Linux (Ubuntu
 # 24.04, as GitHub's runners), with MinGW.
 #
@@ -82,7 +82,7 @@ if [ -n "$SUM" ] && [ ! -f "$LIBS/libwindows.0.48.5.a" ]; then
   cp "$WORK/windows_i686_gnu-0.48.5/lib/libwindows.0.48.5.a" "$LIBS/"
 fi
 
-echo "== Pakua Download ($TARGET)"
+echo "== Pakua ($TARGET)"
 # the program fetches this very ffmpeg again (ffmpeg-legacy.exe of the
 # release) only when its SHA-256 is this one
 if [ -n "$FFMPEG_DIR" ]; then

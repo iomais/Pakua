@@ -1,4 +1,4 @@
-# Pakua Download - one-click Windows build
+# Pakua - one-click Windows build
 # Installs what is missing (Visual Studio C++ Build Tools, Rust), builds
 # Pakua.exe, gets ffmpeg + yt-dlp and makes dist\Pakua-Setup.exe.
 
@@ -19,7 +19,7 @@ function Refresh-Path {
                 "$env:USERPROFILE\.cargo\bin"
 }
 
-Write-Host "Pakua Download build" -ForegroundColor Green
+Write-Host "Pakua build" -ForegroundColor Green
 Write-Host "The first run downloads a few GB and can take 20-40 minutes. Later runs are fast."
 
 if (-not (Get-Command winget -ErrorAction SilentlyContinue)) {
@@ -156,7 +156,7 @@ if (-not (Test-Path "$cache\yt-dlp.exe")) {
         Invoke-WebRequest $ytExe.browser_download_url -OutFile "$cache\yt-dlp.exe"
         Assert-Sha256 "$cache\yt-dlp.exe" $ytSums.browser_download_url "yt-dlp.exe"
     } catch {
-        Write-Host "Could not download yt-dlp now. Pakua Download gets it by itself later." -ForegroundColor Yellow
+        Write-Host "Could not download yt-dlp now. Pakua gets it by itself later." -ForegroundColor Yellow
     }
 }
 # Visual C++ runtime: the program already carries it (static CRT, see
@@ -222,7 +222,7 @@ if (Test-Path $pfx) {
 function Sign-File($file) {
     if (-not $signtool) { return }
     $pw = (Get-Content (Join-Path $PSScriptRoot "signing\password.txt") -Raw).Trim()
-    & $signtool sign /fd SHA256 /f $pfx /p $pw /tr "http://timestamp.digicert.com" /td SHA256 /d "Pakua Download" $file | Out-Null
+    & $signtool sign /fd SHA256 /f $pfx /p $pw /tr "http://timestamp.digicert.com" /td SHA256 /d "Pakua" $file | Out-Null
     if ($LASTEXITCODE -eq 0) { Write-Host "Signed $file" } else { Write-Host "Could not sign $file" -ForegroundColor Yellow }
 }
 if ($signtool) {
@@ -283,7 +283,7 @@ Write-Host ""
 Write-Host "DONE!" -ForegroundColor Green
 if (Test-Path $setup) {
     Write-Host ""
-    Write-Host "  >> Double-click  dist\Pakua-Setup.exe  to install Pakua Download <<" -ForegroundColor Green
+    Write-Host "  >> Double-click  dist\Pakua-Setup.exe  to install Pakua <<" -ForegroundColor Green
     Write-Host "     (Start Menu folder, desktop shortcut, starts with Windows, uninstall from Settings > Apps)"
 }
 if (Test-Path "$dist\version.json") {
