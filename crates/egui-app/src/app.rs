@@ -161,7 +161,16 @@ const COLS: &[(Col, &str, f32, bool, bool)] = &[
 /// the desktop, which is what the user saw).
 fn centred_on_main(ctx: &egui::Context, vb: egui::ViewportBuilder, size: [f32; 2]) -> egui::ViewportBuilder {
     match ctx.input(|i| i.viewport().outer_rect) {
-        Some(o) => vb.with_position([o.center().x - size[0] * 0.5, o.center().y - size[1] * 0.5]),
+        Some(o) => {
+            // A dialog belongs inside the main window: centre it, keep every
+            // edge within the window, and when the dialog is bigger than the
+            // window, shrink it to fit rather than let it hang outside.
+            let w = size[0].min(o.width()).max(200.0);
+            let h = size[1].min(o.height()).max(120.0);
+            let x = (o.center().x - w * 0.5).clamp(o.left(), (o.right() - w).max(o.left()));
+            let y = (o.center().y - h * 0.5).clamp(o.top(), (o.bottom() - h).max(o.top()));
+            vb.with_inner_size([w, h]).with_position([x, y])
+        }
         None => vb,
     }
 }
