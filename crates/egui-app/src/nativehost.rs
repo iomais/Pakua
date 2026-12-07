@@ -55,12 +55,32 @@ pub fn install(data_dir: &Path) -> Option<PathBuf> {
     Some(host)
 }
 
+/// Put text on the Windows clipboard right now. egui's own `copy_text` hands
+/// the text to the platform at the end of the frame, and this frame ends only
+/// after the modal message box closes - so while the dialog was up, the path
+/// was not on the clipboard yet. A direct write settles it before anything
+/// blocks. Returns false when the write could not be made.
+#[cfg(windows)]
+fn set_clipboard(text: &str) -> bool {
+    use std::os::windows::process::CommandExt;
+    const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+    let quoted = text.replace('\'', "''");
+    let script = format!("Set-Clipboard -Value '{quoted}'");
+    std::process::Command::new("powershell")
+        .args(["-NoProfile", "-NonInteractive", "-WindowStyle", "Hidden", "-Command", &script])
+        .creation_flags(CREATE_NO_WINDOW)
+        .status()
+        .map(|s| s.success())
+        .unwrap_or(false)
+}
+
 /// "Add to browser": the add-in folder on the clipboard, the browsers'
 /// extensions page open, and the steps in a message box.
 #[cfg(windows)]
 pub fn add_to_browser(ctx: &egui::Context) {
     let Some(dir) = crate::extension::ensure() else { return };
     let path = dir.display().to_string();
+    let copied = set_clipboard(&path);
     ctx.copy_text(path.clone());
     let mut opened: Vec<&str> = Vec::new();
     for (name, exe, url) in installed_browsers() {
@@ -73,8 +93,13 @@ pub fn add_to_browser(ctx: &egui::Context) {
     } else {
         format!("{} opened its extensions page.", opened.join(" and "))
     };
+    let copy_line = if copied {
+        "3. Paste the folder path (Ctrl+V - it is already copied) and click \"Select folder\"."
+    } else {
+        "3. Select the folder path below, copy it (Ctrl+C), paste it in the picker and click \"Select folder\"."
+    };
     let text = format!(
-        "{head}\n\n1. Turn on \"Developer mode\".\n2. Click \"Load unpacked\".\n3. Paste the folder path (Ctrl+V - it is already copied) and click \"Select folder\".\n\nFolder:\n{path}\n\nبالعربية: شغّل وضع المطوّر (Developer mode)، اضغط Load unpacked، والصق مسار المجلد (Ctrl+V) فهو منسوخ بالفعل."
+        "{head}\n\n1. Turn on \"Developer mode\".\n2. Click \"Load unpacked\".\n{copy_line}\n\nFolder (selectable):\n{path}\n\nبالعربية: شغّل وضع المطوّر (Developer mode)، اضغط Load unpacked، والصق مسار المجلد (Ctrl+V) فهو منسوخ بالفعل."
     );
     rfd::MessageDialog::new()
         .set_title("Add Pakua to your browser")
