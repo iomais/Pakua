@@ -715,17 +715,17 @@
   // The app is closed: offer to open it, then do what the user wanted.
   function notRunning(b, retry) {
     b.open = true;
-    renderOne(b, "Pakua Download is not running.", true, {
-      text: "Open Pakua Download",
+    renderOne(b, "Pakua is not running.", true, {
+      text: "Open Pakua",
       run: () => {
         // the program registers "pakua-download:" when it is installed
         const a = document.createElement("a");
-        a.href = "pakua-download://open";
+        a.href = "pakua://open";
         a.style.display = "none";
         document.documentElement.appendChild(a);
         a.click();
         a.remove();
-        renderOne(b, "Opening Pakua Download…");
+        renderOne(b, "Opening Pakua…");
         let tries = 0;
         const wait = setInterval(() => {
           tries++;
@@ -736,7 +736,7 @@
               retry();
             } else if (tries >= 25) {
               clearInterval(wait);
-              renderOne(b, "Pakua Download did not start. Open it from the Start menu and try again.", true);
+              renderOne(b, "Pakua did not start. Open it from the Start menu and try again.", true);
             }
           });
         }, 1000);
@@ -792,7 +792,7 @@
   function sendPlaylist(b) {
     chrome.runtime.sendMessage({ type: "swiftget-playlist", url: location.href }, (res) => {
       if (chrome.runtime.lastError || !res || !res.ok) return notRunning(b, () => sendPlaylist(b));
-      flashOne(b, "The playlist is open in Pakua Download ✔", false);
+      flashOne(b, "The playlist is open in Pakua ✔", false);
     });
   }
 
@@ -820,7 +820,7 @@
       box.appendChild(
         el("div", {
           class: "help",
-          text: "Click the button (or press Enter on it) to choose a quality. Drag it to an edge of the video: it stays there on this site. ✕ hides it for this video. Its size can be changed in the Pakua Download add-in menu.",
+          text: "Click the button (or press Enter on it) to choose a quality. Drag it to an edge of the video: it stays there on this site. ✕ hides it for this video. Its size can be changed in the Pakua add-in menu.",
         })
       );
       const never = el("div", { class: "act", tabindex: "0", role: "button", text: "Don't show the button on this site" });
@@ -1178,7 +1178,7 @@
         if (chrome.runtime.lastError || !res || !res.ok) notRunning(b, () => downloadPart(b, m));
         else {
           b.clipMode = false;
-          flashOne(b, `The part ${clock(clip.start)} → ${clock(clip.end)} was sent to Pakua Download ✔`, false);
+          flashOne(b, `The part ${clock(clip.start)} → ${clock(clip.end)} was sent to Pakua ✔`, false);
         }
       }
     );
@@ -1350,7 +1350,7 @@
       { type: "swiftget-download", item: m, title: document.title, fileName, referrer: location.href, subs: subs || null },
       (res) => {
         if (chrome.runtime.lastError || !res || !res.ok) notRunning(b, () => download(b, m, subs));
-        else flashOne(b, subs ? "Sent to Pakua Download with its subtitles ✔" : "Sent to Pakua Download ✔", false);
+        else flashOne(b, subs ? "Sent to Pakua with its subtitles ✔" : "Sent to Pakua ✔", false);
       }
     );
   }
@@ -1369,7 +1369,7 @@
     for (const b of bubbles.values()) if (!b.own && !b.loading) renderOne(b);
   }
 
-  // File links (.zip, .exe, .mp4…): a click goes straight to Pakua Download,
+  // File links (.zip, .exe, .mp4…): a click goes straight to Pakua,
   // so the browser never starts its own download (and never asks where to
   // save it). The rules are the program's own (Options > File Types).
   const wildcard = (pattern, text) =>
@@ -1446,7 +1446,7 @@
     false
   );
 
-  // magnet links of torrents go to Pakua Download (Alt + click: to the browser)
+  // magnet links of torrents go to Pakua (Alt + click: to the browser)
   addEventListener(
     "click",
     (e) => {

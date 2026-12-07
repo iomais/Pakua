@@ -1,5 +1,5 @@
 [package]
-name = "pakua-egui"
+name = "pakua"
 version = "0.1.0"
 edition = "2021"
 description = "Prototype: Program B's (IDM-classic) egui look over Program A's download model"

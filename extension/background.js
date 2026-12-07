@@ -1,14 +1,14 @@
-// Pakua Download browser integration (Manifest V3 service worker)
-//  1. takes over browser downloads and hands them to the Pakua Download app
+// Pakua browser integration (Manifest V3 service worker)
+//  1. takes over browser downloads and hands them to the Pakua app
 //     together with cookies + referrer, so links behind a login still work
 //  2. watches network responses for video/audio and HLS streams and offers
 //     a "Download this video" button on the page
 //  3. Videos on web pages: the app finds the qualities with yt-dlp,
 //     downloads video + audio with many connections and joins them
-//  4. adds "Download with Pakua Download", "Download all links with Pakua
-//     Download" and "Download video with Pakua Download" to the right-click menu
+//  4. adds "Download with Pakua", "Download all links with Pakua
+//     Download" and "Download video with Pakua" to the right-click menu
 //  5. follows the app's Options: file types to take, sites to leave alone,
-//     the keys that skip / force Pakua Download, the video panel
+//     the keys that skip / force Pakua, the video panel
 
 // Chrome / Edge / Opera load yt-core.js here; Firefox lists it in its manifest
 if (typeof importScripts === "function") importScripts("yt-core.js");
@@ -177,7 +177,7 @@ async function viaHelper(path, opts, ms) {
     return helperResponse(m.status, m.body);
   }
   if (m.error === "timeout") {
-    const e = new Error("Pakua Download took too long to answer");
+    const e = new Error("Pakua took too long to answer");
     e.name = "AbortError";
     throw e;
   }
@@ -295,7 +295,7 @@ async function fetchWithTimeout(url, opts = {}, ms = 1500) {
     if (!l && !f.has) l = await askForKey(frontPort);
     if (!l) {
       linkState = "nokey";
-      throw new TypeError("not connected to Pakua Download");
+      throw new TypeError("not connected to Pakua");
     }
   }
   let r;
@@ -743,7 +743,7 @@ async function sendToApp({ url, audioUrl, referrer, fileName, headers, sourcePag
     },
     3000
   );
-  if (!r.ok) throw new Error(`Pakua Download answered HTTP ${r.status}`);
+  if (!r.ok) throw new Error(`Pakua answered HTTP ${r.status}`);
 }
 
 // ---------------------------------------------------------------- app options
@@ -789,7 +789,7 @@ function extensionOf(name) {
   return dot > 0 ? last.slice(dot + 1).toLowerCase() : "";
 }
 
-/** Should Pakua Download take this browser download? (Options > File Types rules) */
+/** Should Pakua take this browser download? (Options > File Types rules) */
 function wanted(cfg, url, fileName, mime, keys) {
   if (!cfg) return true; // old app: take everything like before
   if (cfg.skipKey && cfg.skipKey !== "none" && keys[cfg.skipKey]) return false;
@@ -802,7 +802,7 @@ function wanted(cfg, url, fileName, mime, keys) {
   }
   if ((cfg.skipSites || []).some((s) => hostMatches(host, s))) return false;
   if ((cfg.skipAddresses || []).some((a) => wildcard(a, url))) return false;
-  // a .torrent file: only when Pakua Download is the main torrent program
+  // a .torrent file: only when Pakua is the main torrent program
   const isTorrent = extensionOf(fileName) === "torrent" || extensionOf(new URL(url).pathname) === "torrent" || /bittorrent/i.test(mime || "");
   if (isTorrent) return cfg.torrents !== false;
   const exts = cfg.captureExts || [];
@@ -903,7 +903,7 @@ async function leftToBrowser(why, item) {
 }
 
 /**
- * Should Pakua Download take this browser download? `{ take, why }`: why it
+ * Should Pakua take this browser download? `{ take, why }`: why it
  * stays with the browser (said in the toolbar window), or "" when nothing
  * needs saying (sending is off, not a new download...).
  */
@@ -1066,7 +1066,7 @@ async function takeLink(url, referrer, store) {
   if (!/^https?:/i.test(url || "")) throw new Error("not a web address");
   const opts = await getOpts();
   if (!opts.enabled || !opts.intercept) throw new Error("sending is off");
-  if (!(await appAlive())) throw new Error("Pakua Download is not running");
+  if (!(await appAlive())) throw new Error("Pakua is not running");
   if (await appSaysBrowser([url])) throw new Error("the browser keeps it");
   // the same link clicked twice in a row: once is enough
   if (!(await sentRecently(url))) await sendToApp({ url, referrer, store });
@@ -1280,8 +1280,8 @@ async function itemsForTab(tabId) {
           items.push({ label: "Can't get this video", sub: yt.resolveError, disabled: true });
         } else if (yt.sabr) {
           items.push({
-            label: "This video needs Pakua Download",
-            sub: "Open Pakua Download (with yt-dlp.exe next to it) and reload the page",
+            label: "This video needs Pakua",
+            sub: "Open Pakua (with yt-dlp.exe next to it) and reload the page",
             disabled: true,
           });
         }
@@ -1668,7 +1668,7 @@ async function resolveYoutube(tabId, pageUrl) {
   try {
     change = await askApp(`https://www.youtube.com/watch?v=${videoId}`);
   } catch (e) {
-    change = { resolveError: (await appAlive()) ? String((e && e.message) || e) : "Pakua Download is not running" };
+    change = { resolveError: (await appAlive()) ? String((e && e.message) || e) : "Pakua is not running" };
   } finally {
     if (resolving.get(tabId) === videoId) resolving.delete(tabId);
   }
@@ -1697,7 +1697,7 @@ async function resolvePage(tabId, page, embedded = false) {
   try {
     change = await askApp(page);
   } catch (e) {
-    change = { resolveError: (await appAlive()) ? String((e && e.message) || e) : "Pakua Download is not running" };
+    change = { resolveError: (await appAlive()) ? String((e && e.message) || e) : "Pakua is not running" };
   } finally {
     if (resolving.get(tabId) === page) resolving.delete(tabId);
   }
@@ -1719,7 +1719,7 @@ async function resolveOneVideo(msg, tab) {
       if (r.resolved && r.resolved.options.length) return { items: optionItems(r.resolved, msg.resolve) };
       return { error: r.resolveError || "Can't get this video" };
     } catch (e) {
-      return { error: (await appAlive()) ? String((e && e.message) || e) : "Pakua Download is not running" };
+      return { error: (await appAlive()) ? String((e && e.message) || e) : "Pakua is not running" };
     }
   }
   // a player in a frame (Dailymotion, news sites...): what was found for the
@@ -1756,7 +1756,7 @@ async function resolveOneVideo(msg, tab) {
       if (r.resolved && r.resolved.options.length) items.unshift(...optionItems(r.resolved, page));
       else problem = r.resolveError || "Can't get this video";
     } catch (e) {
-      if (!(await appAlive())) return { error: "Pakua Download is not running" };
+      if (!(await appAlive())) return { error: "Pakua is not running" };
       problem = String((e && e.message) || e);
     }
   }
@@ -1793,25 +1793,25 @@ chrome.tabs.onRemoved.addListener((tabId) => {
 
 function makeMenus() {
   chrome.contextMenus.removeAll(() => {
-    chrome.contextMenus.create({ id: "swiftget-link", title: "Download with Pakua Download", contexts: ["link"] });
+    chrome.contextMenus.create({ id: "swiftget-link", title: "Download with Pakua", contexts: ["link"] });
     chrome.contextMenus.create({
       id: "swiftget-media",
-      title: "Download this media with Pakua Download",
+      title: "Download this media with Pakua",
       contexts: ["video", "audio", "image"],
     });
     chrome.contextMenus.create({
       id: "swiftget-video",
-      title: "Download video with Pakua Download",
+      title: "Download video with Pakua",
       contexts: ["page", "video", "frame"],
     });
     chrome.contextMenus.create({
       id: "swiftget-all",
-      title: "Download all links with Pakua Download",
+      title: "Download all links with Pakua",
       contexts: ["page", "frame", "link", "image"],
     });
     chrome.contextMenus.create({
       id: "swiftget-selected",
-      title: "Download selected links with Pakua Download",
+      title: "Download selected links with Pakua",
       contexts: ["selection"],
     });
   });
@@ -1842,7 +1842,7 @@ async function sendAllLinks(tab, selection) {
 
 chrome.contextMenus.onClicked.addListener((info, tab) => {
   if (info.menuItemId === "swiftget-all" || info.menuItemId === "swiftget-selected") {
-    if (tab) sendAllLinks(tab, info.menuItemId === "swiftget-selected").catch((e) => console.warn("Pakua Download:", e));
+    if (tab) sendAllLinks(tab, info.menuItemId === "swiftget-selected").catch((e) => console.warn("Pakua:", e));
     return;
   }
   if (info.menuItemId === "swiftget-video") {
@@ -1858,7 +1858,7 @@ chrome.contextMenus.onClicked.addListener((info, tab) => {
   if (!url || !/^https?:/i.test(url)) return;
   storeOf(tab)
     .then((store) => sendToApp({ url, referrer: info.pageUrl, store }))
-    .catch((e) => console.warn("Pakua Download:", e));
+    .catch((e) => console.warn("Pakua:", e));
 });
 
 // ---------------------------------------------------------------- messages from page/popup
@@ -1941,7 +1941,7 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
       return reply(
         getOpts().then(async (o) => {
           if (!o.enabled || !o.intercept) throw new Error("sending is off");
-          // Options > Torrents: Pakua Download is not the main torrent program
+          // Options > Torrents: Pakua is not the main torrent program
           const cfg = await getConfig();
           if (cfg && cfg.torrents === false) throw new Error("torrents are not taken");
           return sendToApp({ url: msg.url, referrer: sender.tab ? sender.tab.url : "" });

@@ -77,7 +77,7 @@ pub fn add_to_browser(ctx: &egui::Context) {
         "{head}\n\n1. Turn on \"Developer mode\".\n2. Click \"Load unpacked\".\n3. Paste the folder path (Ctrl+V - it is already copied) and click \"Select folder\".\n\nFolder:\n{path}\n\nبالعربية: شغّل وضع المطوّر (Developer mode)، اضغط Load unpacked، والصق مسار المجلد (Ctrl+V) فهو منسوخ بالفعل."
     );
     rfd::MessageDialog::new()
-        .set_title("Add Pakua Download to your browser")
+        .set_title("Add Pakua to your browser")
         .set_description(text)
         .set_level(rfd::MessageLevel::Info)
         .show();
@@ -180,7 +180,7 @@ fn chromium_manifest(host: &Path, ids: &[String]) -> String {
     let origins: Vec<String> = ids.iter().map(|i| format!("chrome-extension://{i}/")).collect();
     serde_json::to_string_pretty(&serde_json::json!({
         "name": NAME,
-        "description": "Pakua Download",
+        "description": "Pakua",
         "path": host.display().to_string(),
         "type": "stdio",
         "allowed_origins": origins,

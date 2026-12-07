@@ -21,9 +21,9 @@ async function init() {
   const showOn = (v) => {
     on.checked = v;
     document.body.classList.toggle("off", !v);
-    document.getElementById("onText").textContent = v ? "Pakua Download is on" : "Pakua Download is paused";
+    document.getElementById("onText").textContent = v ? "Pakua is on" : "Pakua is paused";
     document.getElementById("onHint").textContent = v
-      ? "Downloads and videos of this browser go to Pakua Download"
+      ? "Downloads and videos of this browser go to Pakua"
       : "The browser keeps its downloads, no buttons on videos";
   };
   chrome.storage.local.get({ enabled: true }, (o) => showOn(o.enabled !== false));
@@ -74,9 +74,9 @@ async function init() {
 
   // why the last download stayed in the browser (the last ten minutes)
   const WHY = {
-    "not-running": "Pakua Download was not running or did not answer.",
+    "not-running": "Pakua was not running or did not answer.",
     small: "it is smaller than the size set in the add-in's settings.",
-    rules: "Pakua Download's Options leave this kind of file, or this site, to the browser.",
+    rules: "Pakua's Options leave this kind of file, or this site, to the browser.",
     "cant-fetch": "the site gives this file to the browser only (a sign-in of the page, or a link that works once).",
     form: "it comes from a form that sends a file, which can't be sent again.",
   };
@@ -123,7 +123,7 @@ async function init() {
       again.className = "act";
       again.textContent = "Connect again";
       again.addEventListener("click", () => {
-        again.textContent = "Connecting… (answer in Pakua Download if it asks)";
+        again.textContent = "Connecting… (answer in Pakua if it asks)";
         again.disabled = true;
         chrome.runtime.sendMessage({ type: "swiftget-reconnect" }, (r) => {
           again.disabled = false;
@@ -138,9 +138,9 @@ async function init() {
     } else if (!ok) {
       // the program registers "pakua-download:" when it is installed
       const open = document.createElement("a");
-      open.href = "pakua-download://open";
+      open.href = "pakua://open";
       open.className = "open";
-      open.textContent = "Open Pakua Download";
+      open.textContent = "Open Pakua";
       open.addEventListener("click", () => setTimeout(() => window.close(), 300));
       document.querySelector("section").appendChild(open);
     }
@@ -154,7 +154,7 @@ async function init() {
       if (has) return;
       const sites = document.createElement("button");
       sites.className = "act";
-      sites.textContent = "Allow Pakua Download on all sites";
+      sites.textContent = "Allow Pakua on all sites";
       sites.title = "Firefox asks once: without it the add-in sees no page, video or download";
       sites.addEventListener("click", () => {
         chrome.permissions.request({ origins: ["<all_urls>"] }).then((yes) => {
@@ -174,7 +174,7 @@ async function init() {
       const direct = document.createElement("button");
       direct.className = "act";
       direct.textContent = "Connect directly (recommended)";
-      direct.title = "Firefox asks once: the add-in then talks to Pakua Download without a port";
+      direct.title = "Firefox asks once: the add-in then talks to Pakua without a port";
       direct.addEventListener("click", () => {
         chrome.permissions.request({ permissions: ["nativeMessaging"] }).then((yes) => {
           direct.textContent = yes ? "Connected directly ✔" : "Not allowed";

@@ -23,7 +23,7 @@ jobs:
       - uses: Swatinem/rust-cache@v2
 
       - name: Build the app and the browser helper
-        run: cargo build --release -p pakua-egui --features engine --bins
+        run: cargo build --release -p pakua --features engine --bins
 
       - name: NSIS
         run: choco install nsis --no-progress -y

@@ -1,8 +1,8 @@
-// Pakua Download: before the page's own scripts (document_start).
+// Pakua: before the page's own scripts (document_start).
 // Some players (Google Drive's) take every press inside their area for
 // themselves, before anything under it hears it: a click on the "Download
 // this video" button played the video or made it full screen, and the
-// button never opened. Presses on Pakua Download's own buttons are kept from
+// button never opened. Presses on Pakua's own buttons are kept from
 // the page here (this runs first) and given to the buttons only.
 (() => {
   if (globalThis.__pakuaEarly) return;

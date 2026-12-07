@@ -54,14 +54,14 @@ impl Default for EngineSettings {
 /// Where the program keeps its downloads and settings.
 #[cfg(feature = "engine")]
 pub fn data_dir() -> PathBuf {
-    swiftget_engine::manager::default_data_dir()
+    crate::model::data_root()
 }
 
 /// No engine on this platform: a scratch folder, so the Linux build behaves
 /// the same way when the add-in is written.
 #[cfg(not(feature = "engine"))]
 pub fn data_dir() -> PathBuf {
-    std::env::temp_dir().join("pakuadownload")
+    crate::model::data_root()
 }
 
 /// A's own queue: everything that is not in a queue of its own lives in it,
@@ -138,7 +138,7 @@ mod win {
     impl EngineLink {
         /// Open A's manager over A's own data directory (or `--data-dir`).
         pub fn open(data_dir: Option<PathBuf>) -> Option<EngineLink> {
-            let dir = data_dir.unwrap_or_else(swiftget_engine::manager::default_data_dir);
+            let dir = data_dir.unwrap_or_else(crate::model::data_root);
             let rt = tokio::runtime::Builder::new_multi_thread().enable_all().build().ok()?;
             match Manager::new(rt.handle().clone(), dir.clone()) {
                 Ok(mgr) => Some(EngineLink { rt, mgr, dir }),
@@ -319,7 +319,7 @@ impl EngineLink {
 /// engine's own settings (Program A's `api::config_json`).
 #[cfg(feature = "engine")]
 pub fn config_json() -> String {
-    let s = swiftget_engine::Settings::load(&swiftget_engine::manager::default_data_dir().join("settings.json"));
+    let s = swiftget_engine::Settings::load(&crate::model::data_root().join("settings.json"));
     let split = |t: &str| t.split_whitespace().map(|x| x.to_string()).collect::<Vec<_>>();
     serde_json::json!({
         "ok": true,

@@ -7,10 +7,13 @@
 #![cfg_attr(all(windows, not(debug_assertions)), windows_subsystem = "windows")]
 
 
-use pakua_egui::{app, bridge, engine, extension, icons, model, nativehost};
+use pakua::{app, bridge, engine, extension, icons, model, nativehost};
 use std::path::PathBuf;
 
 fn main() -> eframe::Result {
+    // the program was called something else before: bring an existing download
+    // list across once, so nothing is lost
+    model::migrate_old_data();
     let mut opts = app::Options {
         window: app::Win::Main,
         data_dir: None,

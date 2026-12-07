@@ -149,7 +149,7 @@ impl Store {
         if let Some(d) = data_dir {
             tried.push(d.join("downloads.json"));
         }
-        if let Some(d) = a_default_data_dir() {
+        if let Some(d) = Some(data_root()) {
             tried.push(d.join("downloads.json"));
         }
         for path in tried {
@@ -207,14 +207,36 @@ impl Store {
     }
 }
 
-/// A's `default_data_dir()` (same `directories` crate, same qualifier).
-fn a_default_data_dir() -> Option<PathBuf> {
-    directories_like()
+/// Where the program keeps its downloads and settings:
+/// `directories::ProjectDirs::from("com", "Pakua", "Pakua")`, written out
+/// without pulling the crate in, so the same three platform layouts.
+pub fn data_root() -> PathBuf {
+    let home = || std::env::var_os("HOME").map(PathBuf::from);
+    if cfg!(windows) {
+        if let Some(appdata) = std::env::var_os("APPDATA").map(PathBuf::from) {
+            return appdata.join("Pakua").join("Pakua").join("data");
+        }
+    } else if cfg!(target_os = "macos") {
+        if let Some(h) = home() {
+            return h.join("Library").join("Application Support").join("com.Pakua.Pakua");
+        }
+    } else {
+        let base = match std::env::var_os("XDG_DATA_HOME").map(PathBuf::from) {
+            Some(d) => d,
+            None => match home() {
+                Some(h) => h.join(".local").join("share"),
+                None => std::env::temp_dir(),
+            },
+        };
+        return base.join("pakua");
+    }
+    std::env::temp_dir().join("pakua")
 }
 
-/// `directories::ProjectDirs::from("com", "Pakua", "Pakua")`, without
-/// pulling the crate in: the same three platform layouts.
-fn directories_like() -> Option<PathBuf> {
+/// The folder the program used before it was renamed. Read once, at startup,
+/// to move an existing download list into the new folder; nothing else reads
+/// it, and it is left on disk untouched.
+fn old_data_root() -> Option<PathBuf> {
     let home = std::env::var_os("HOME").map(PathBuf::from);
     if cfg!(windows) {
         let appdata = std::env::var_os("APPDATA").map(PathBuf::from)?;
@@ -227,6 +249,24 @@ fn directories_like() -> Option<PathBuf> {
             None => home?.join(".local").join("share"),
         };
         Some(base.join("pakuadownload"))
+    }
+}
+
+/// Moves an existing download list and settings from the pre-rename folder to
+/// the new one, once: anything already in the new folder wins, and the old
+/// folder is left as it was.
+pub fn migrate_old_data() {
+    let (Some(old), new) = (old_data_root(), data_root()) else { return };
+    if !old.is_dir() {
+        return;
+    }
+    let _ = std::fs::create_dir_all(&new);
+    for name in ["downloads.json", "settings.json", "queues.json"] {
+        let from = old.join(name);
+        let to = new.join(name);
+        if from.is_file() && !to.exists() {
+            let _ = std::fs::copy(&from, &to);
+        }
     }
 }
 
