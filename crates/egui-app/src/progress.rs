@@ -139,7 +139,9 @@ pub fn paint(
     details: bool,
 ) -> Hits {
     let pct = rec.progress().unwrap_or(0.0) * 100.0;
-    crate::app::paint_caption(ctx, p, Rect::from_min_size(r.min, Vec2::new(r.width(), CAPTION_H)), &format!("{}% {}", pct as u32, rec.file_name), pal, met, None);
+    let cap = Rect::from_min_size(r.min, Vec2::new(r.width(), CAPTION_H));
+    let hot = crate::app::caption_hot(ctx, cap);
+    crate::app::paint_caption(ctx, p, cap, &format!("{}% {}", pct as u32, rec.file_name), pal, met, hot);
 
     let top = r.top() + CAPTION_H;
     p.rect_filled(Rect::from_min_max(Pos2::new(r.left(), top), r.max), CornerRadius::ZERO, pal.window);

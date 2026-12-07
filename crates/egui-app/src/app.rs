@@ -2242,6 +2242,14 @@ pub fn align_top_left() -> Align2 {
 }
 
 /// The three caption buttons, left to right: minimize, maximize, close.
+/// Which of the three caption buttons the pointer is over. A child window paints
+/// its own caption outside the main window's hit list, so it asks here: without
+/// this the buttons work but give no hover feedback, which reads as dead.
+pub fn caption_hot(ctx: &egui::Context, bar: Rect) -> Option<usize> {
+    let p = ctx.input(|i| i.pointer.hover_pos())?;
+    caption_buttons(bar).iter().position(|b| b.contains(p))
+}
+
 pub fn caption_buttons(r: Rect) -> [Rect; 3] {
     let bw = 46.0;
     let mut out = [Rect::NOTHING; 3];

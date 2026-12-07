@@ -86,7 +86,14 @@ pub fn paint(
     let icon = Rect::from_min_size(Pos2::new(r.left() + 7.0, r.top() + 5.0), Vec2::splat(18.0));
     crate::icons::logo(ctx, p, icon, true);
     text_at(ctx, p, Pos2::new(r.left() + 26.0, r.top() + 6.0), "Enter new address to download", met.font_ui, pal.caption_text, false);
-    crate::icons::cross(p, Pos2::new(r.right() - 16.0, r.top() + 12.0), 4.0, 1.0, pal.caption_text);
+    // the close cross answers the pointer the way the main window's does
+    let close = Rect::from_min_size(Pos2::new(r.right() - 30.0, r.top()), Vec2::new(30.0, CAPTION_H));
+    let over = ctx.input(|i| i.pointer.hover_pos()).is_some_and(|q| close.contains(q));
+    if over {
+        p.rect_filled(close, egui::CornerRadius::ZERO, pal.caption_close);
+    }
+    let ink = if over { pal.caption_close_text } else { pal.caption_text };
+    crate::icons::cross(p, Pos2::new(r.right() - 16.0, r.top() + 12.0), 4.0, 1.0, ink);
 
     // the window's body
     p.rect_filled(Rect::from_min_max(Pos2::new(r.left(), o.y), r.max), CornerRadius::ZERO, pal.window);

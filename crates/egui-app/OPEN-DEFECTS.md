@@ -52,6 +52,12 @@ reads the old data folder once.
   them. They are real now: hide/show the details (the window shrinks to 546x262
   and the button reads `Details >>`), pause and resume through the engine's own
   pause/start, and cancel through the engine's delete, which closes the window.
+- The progress window's title-bar buttons gave no hover feedback, so they read
+  as dead next to the main window's. The caption painting is shared, but the
+  hover state came from the main window's hit list, which a child window never
+  fills. Each child window now asks for its own hovered button
+  (`app::caption_hot`): minimize and maximize highlight, close turns red. The
+  Add URL, Options and Scheduler dialogs' close cross gets the same red hover.
 - Minimizing the progress window made it disappear for good. Its caption is
   the same caption the main window uses, so the minimize button called the
   notification-area code: it hid the progress window itself and left the
