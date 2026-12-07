@@ -168,10 +168,11 @@ pub fn route(method: &str, path: &str, body: &str) -> (u16, String) {
             }
             (200, r#"{"ok":true}"#.to_string())
         }
+        // the browser's "download this video": the page is resolved with
+        // yt-dlp (A's own resolver) and the qualities go back to the add-in
+        ("POST", "/resolve") | ("POST", "/youtube") => resolve_reply(body),
         ("POST", "/playlist")
         | ("POST", "/subtitles")
-        | ("POST", "/resolve")
-        | ("POST", "/youtube")
         | ("POST", "/open-torrent")
         | ("POST", "/cli") => {
             UNSUPPORTED.fetch_add(1, Ordering::Relaxed);
@@ -179,6 +180,46 @@ pub fn route(method: &str, path: &str, body: &str) -> (u16, String) {
         }
         _ => (404, r#"{"error":"not found"}"#.to_string()),
     }
+}
+
+/// A page with a video, resolved into download choices for the add-in. Same
+/// shape Program A's own API answers with, so the add-in needs no change.
+#[cfg(feature = "engine")]
+fn resolve_reply(body: &str) -> (u16, String) {
+    let Ok(v) = serde_json::from_str::<serde_json::Value>(body) else {
+        return (400, r#"{"error":"invalid request"}"#.to_string());
+    };
+    let url = v["url"].as_str().unwrap_or("").to_string();
+    if !is_http(&url) {
+        return (400, r#"{"error":"not a web address"}"#.to_string());
+    }
+    let cookies: Vec<swiftget_engine::ytdlp::BrowserCookie> = v
+        .get("cookie_list")
+        .or_else(|| v.get("cookies"))
+        .and_then(|c| serde_json::from_value(c.clone()).ok())
+        .unwrap_or_default();
+    let referer = v["referer"].as_str().filter(|u| is_http(u)).map(|s| s.to_string());
+    let ck = (!cookies.is_empty()).then_some(cookies.as_slice());
+    match swiftget_engine::ytdlp::resolve_for(&url, ck, referer.as_deref()) {
+        Ok(info) => (
+            200,
+            serde_json::json!({
+                "ok": true,
+                "title": info.title,
+                "site": info.site,
+                "options": info.options,
+                "subtitles": info.subtitles,
+            })
+            .to_string(),
+        ),
+        Err(e) => (200, serde_json::json!({ "ok": false, "error": format!("{e:#}") }).to_string()),
+    }
+}
+
+/// Without the engine there is nothing to resolve with.
+#[cfg(not(feature = "engine"))]
+fn resolve_reply(_body: &str) -> (u16, String) {
+    (200, r#"{"ok":false,"error":"not in this build"}"#.to_string())
 }
 
 fn serve(server: Server, door: Door) {
