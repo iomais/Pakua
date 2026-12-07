@@ -779,6 +779,7 @@ impl Skin {
                                 *v = !*v;
                             }
                         }
+                        crate::sched::Act::Mode(m) => st.mode = *m,
                         crate::sched::Act::Close => close = true,
                         other => done = Some(*other),
                     }

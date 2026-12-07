@@ -18,13 +18,15 @@ pub const CAPTION_H: f32 = 28.0;
 pub struct State {
     pub sel: usize,
     pub tab: usize,
+    /// the schedule's mode: 0 one-time downloading, 1 periodic synchronization
+    pub mode: usize,
     /// the page's check boxes, in the order they are drawn
     pub checks: Vec<bool>,
 }
 
 impl Default for State {
     fn default() -> Self {
-        State { sel: 0, tab: 0, checks: vec![false; 24] }
+        State { sel: 0, tab: 0, mode: 0, checks: vec![false; 24] }
     }
 }
 const DAYS: [&str; 7] = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
@@ -127,11 +129,17 @@ pub fn paint(
     // the check boxes are numbered as they are drawn, which is the same order
     // every frame, so their state stays with them
     let mut ci = 0usize;
-    // radios
-    radio(p, Rect::from_min_size(Pos2::new(lx, y + 1.0), Vec2::splat(13.0)), true, true, pal);
-    text_at(ctx, p, Pos2::new(lx + 20.0, y), "One-time downloading", met.font_ui, pal.text, false);
-    radio(p, Rect::from_min_size(Pos2::new(body.left() + 210.0, y + 1.0), Vec2::splat(13.0)), false, false, pal);
-    text_at(ctx, p, Pos2::new(body.left() + 230.0, y), "Periodic synchronization", met.font_ui, pal.text_disabled, false);
+    // the two radios: they choose the mode, so both take a click and the dot
+    // follows the choice
+    let periodic = st.mode == 1;
+    let r1 = Rect::from_min_size(Pos2::new(lx, y + 1.0), Vec2::splat(13.0));
+    radio(p, r1, !periodic, true, pal);
+    text_at(ctx, p, Pos2::new(lx + 20.0, y), "One-time downloading", met.font_ui, if periodic { pal.text_disabled } else { pal.text }, false);
+    hits.push((Rect::from_min_max(Pos2::new(r1.left(), y - 2.0), Pos2::new(body.left() + 200.0, y + 16.0)), Act::Mode(0)));
+    let r2 = Rect::from_min_size(Pos2::new(body.left() + 210.0, y + 1.0), Vec2::splat(13.0));
+    radio(p, r2, periodic, true, pal);
+    text_at(ctx, p, Pos2::new(body.left() + 230.0, y), "Periodic synchronization", met.font_ui, if periodic { pal.text } else { pal.text_disabled }, false);
+    hits.push((Rect::from_min_max(Pos2::new(r2.left(), y - 2.0), Pos2::new(body.right() - 4.0, y + 16.0)), Act::Mode(1)));
     y += 21.0;
     etch(p, body.left() + 4.0, body.right() - 4.0, y);
     y += 6.0;
@@ -263,6 +271,8 @@ pub enum Act {
     Queue(usize),
     /// a check box, by the order it is drawn in
     Toggle(usize),
+    /// the schedule's mode, by its radio: 0 one-time, 1 periodic
+    Mode(usize),
     Tab(usize),
     NewQueue,
     Delete,
