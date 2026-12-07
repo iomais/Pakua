@@ -26,6 +26,13 @@ file; a release only happens when the user says so.
   today, the set day is highlighted, a pick writes it into the box and closes
   the list, and a press anywhere else only closes it. Verified on screen. The
   date is live now, so any older Scheduler shot shows a stale date.
+- Scheduler power combo: opens a four-entry list (Shut down, Restart, Log off,
+  Sleep - my choice of wording, needs his confirmation), a pick writes it into
+  the box, and any other press only closes the list. Verified on screen.
+- Scheduler "…" file button and the field beside it: coded to A's own file
+  picker (rfd) on Windows, and the chosen path is painted in the field. The
+  dialog itself cannot be opened off Windows, so this one is coded, not
+  verified: clicking it on a virtual display leaves the window unchanged.
 - Duplicate address: the Add URL OK asks "already in the download list, add it
   again under a new name?", and a duplicate that is wanted gets "name (1).ext".
 - After Add URL OK the main window is shown and focused again.
@@ -75,9 +82,8 @@ file; a release only happens when the user says so.
   the first normal launch. "Add to browser" (v0.1.3 and later) writes it,
   copies the path and opens the extensions page.
 
-- Scheduler, still dead: the "Shut down" combo, the retries field, the "…"
-  file button and the file field have no hit targets, so clicking them does
-  nothing. The radios, the check boxes
+- Scheduler, still dead: the retries field. It has no hit target, so a click
+  does nothing. The radios, the check boxes
   (including Daily and the seven day boxes), the queue list, New/Delete, both
   tabs and the five bottom buttons all take clicks now.
 - `screens/01-main.png` is stale: Stop All is now enabled (black label) because

@@ -786,6 +786,20 @@ impl Skin {
                             st.date_open = false;
                         }
                         crate::sched::Act::DateClose => st.date_open = false,
+                        crate::sched::Act::ShutCombo => st.shut_open = !st.shut_open,
+                        crate::sched::Act::ShutPick(i) => {
+                            st.shut = *i;
+                            st.shut_open = false;
+                        }
+                        crate::sched::Act::ShutClose => st.shut_open = false,
+                        crate::sched::Act::PickFile => {
+                            // A's own picker on Windows; off Windows there is no
+                            // native dialog, so the field stays empty
+                            #[cfg(windows)]
+                            if let Some(p) = rfd::FileDialog::new().pick_file() {
+                                st.open_file = p.display().to_string();
+                            }
+                        }
                         crate::sched::Act::SpinStart(d) => {
                             st.start_min = (*d as i32 + st.start_min as i32).rem_euclid(24 * 60) as u32
                         }

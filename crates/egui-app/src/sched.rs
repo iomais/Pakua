@@ -26,6 +26,11 @@ pub struct State {
     /// the "Once at" date: how many days after today, and whether its list is open
     pub date_day: usize,
     pub date_open: bool,
+    /// the file "Open the following file when done" names
+    pub open_file: String,
+    /// the power action, and whether its list is open
+    pub shut: usize,
+    pub shut_open: bool,
     /// the page's check boxes, in the order they are drawn
     pub checks: Vec<bool>,
 }
@@ -40,6 +45,9 @@ impl Default for State {
             stop_min: 7 * 60 + 30,
             date_day: 0,
             date_open: false,
+            open_file: String::new(),
+            shut: 0,
+            shut_open: false,
             checks: vec![false; 24],
         }
     }
@@ -140,6 +148,7 @@ pub fn paint(
     p.rect_stroke(body, CornerRadius::ZERO, Stroke::new(1.0, Color32::from_rgb(0xd6, 0xd6, 0xd6)), StrokeKind::Inside);
 
     let lx = body.left() + 8.0;
+    let mut shut_combo = Rect::NOTHING;
     let mut y = body.top() + 8.0;
     // the check boxes are numbered as they are drawn, which is the same order
     // every frame, so their state stays with them
@@ -233,8 +242,13 @@ pub fn paint(
     y += 18.0;
     let file = Rect::from_min_size(Pos2::new(body.left() + 18.0, y), Vec2::new(body.width() - 60.0, 20.0));
     field(p, file, pal);
+    if !st.open_file.is_empty() {
+        text_at(ctx, p, Pos2::new(file.left() + 4.0, file.center().y - 7.0), &st.open_file, met.font_ui, pal.text, false);
+    }
+    hits.push((file, Act::PickFile));
     let dots = Rect::from_min_size(Pos2::new(body.right() - 32.0, y), Vec2::new(24.0, 20.0));
     button(ctx, p, dots, "…", false, pal, met);
+    hits.push((dots, Act::PickFile));
     y += 26.0;
     etch(p, body.left() + 4.0, body.right() - 4.0, y);
     y += 6.0;
@@ -252,9 +266,11 @@ pub fn paint(
         text_at(ctx, p, Pos2::new(lx + 20.0, y), label, met.font_ui, pal.text, false);
         if i == 2 {
             let combo = Rect::from_min_size(Pos2::new(body.left() + 300.0, y - 2.0), Vec2::new(94.0, 21.0));
+            shut_combo = combo;
             field(p, combo, pal);
-            text_at(ctx, p, Pos2::new(combo.left() + 6.0, y), "Shut down", met.font_ui, pal.text_disabled, false);
+            text_at(ctx, p, Pos2::new(combo.left() + 6.0, y), POWERS[st.shut.min(POWERS.len() - 1)], met.font_ui, pal.text_disabled, false);
             crate::icons::split_arrow(p, Rect::from_min_size(Pos2::new(combo.right() - 18.0, y + 1.0), Vec2::new(12.0, 12.0)), pal.toolbar_arrow);
+            hits.push((combo, Act::ShutCombo));
         }
         y += 20.0;
     }
@@ -283,6 +299,25 @@ pub fn paint(
         hits.push((b, act));
     }
 
+    // the power-action list
+    if st.shut_open {
+        let eh = 18.0;
+        let h = eh * POWERS.len() as f32 + 2.0;
+        let top = if shut_combo.bottom() + h <= r.bottom() - 40.0 { shut_combo.bottom() } else { (shut_combo.top() - h).max(o.y + 4.0) };
+        let list = Rect::from_min_size(Pos2::new(shut_combo.left(), top), Vec2::new(shut_combo.width(), h));
+        p.rect_filled(list, CornerRadius::ZERO, pal.menu);
+        p.rect_stroke(list, CornerRadius::ZERO, Stroke::new(1.0, pal.menu_border), StrokeKind::Inside);
+        for (i, name) in POWERS.iter().enumerate() {
+            let row = Rect::from_min_size(Pos2::new(list.left() + 1.0, list.top() + 1.0 + eh * i as f32), Vec2::new(list.width() - 2.0, eh));
+            if i == st.shut {
+                p.rect_filled(row, CornerRadius::ZERO, pal.menu_hot);
+            }
+            text_at(ctx, p, Pos2::new(row.left() + 6.0, row.center().y - 7.0), name, met.font_ui, pal.text, false);
+            hits.push((row, Act::ShutPick(i)));
+        }
+        hits.insert(0, (r, Act::ShutClose));
+    }
+
     // the date list is drawn last so it sits over the page, and its catch-all
     // is first in the hits so any other press only closes it
     if st.date_open {
@@ -307,6 +342,9 @@ pub fn paint(
     hits
 }
 
+/// The power actions the combo offers, the first being what the box shows.
+pub const POWERS: [&str; 4] = ["Shut down", "Restart", "Log off", "Sleep"];
+
 /// "Monday, December 7, 2026": the date `day` days from today, as B writes it.
 fn date_label(day: usize) -> String {
     use chrono::Datelike;
@@ -328,6 +366,12 @@ pub enum Act {
     DateCombo,
     DatePick(usize),
     DateClose,
+    /// the "…" button and the field beside it: choose the file to open when done
+    PickFile,
+    /// the power-action combo, its list, and a press anywhere else that closes it
+    ShutCombo,
+    ShutPick(usize),
+    ShutClose,
     Tab(usize),
     NewQueue,
     Delete,
