@@ -375,6 +375,23 @@ impl Skin {
         let ppp = cc.egui_ctx.pixels_per_point();
         let log = me.diag.log_path.as_ref().map(|p| p.display().to_string()).unwrap_or_default();
         me.diag.write(&format!("start ppp={ppp:.3} log={log}"));
+        // what the engine will really use, so a slow download can be read off
+        // the log: the saved connection count and every per-host limit the
+        // engine remembers after a server refused connections
+        #[cfg(feature = "engine")]
+        let edir = crate::engine::data_dir();
+        #[cfg(not(feature = "engine"))]
+        let edir = crate::model::data_root();
+        let read = |name: &str| {
+            std::fs::read_to_string(edir.join(name))
+                .ok()
+                .and_then(|t| serde_json::from_str::<serde_json::Value>(&t).ok())
+        };
+        let conn = read("settings.json")
+            .and_then(|j| j.get("connections").map(|c| c.to_string()))
+            .unwrap_or_else(|| "unset".into());
+        let learned = read("server-limits.json").map(|j| j.to_string()).unwrap_or_else(|| "none".into());
+        me.diag.write(&format!("connections saved={conn} learned={learned}"));
         me
     }
 
@@ -1080,6 +1097,11 @@ impl Skin {
                         crate::options::Act::RegRadio(i) => st.reg_system = i == 0,
                         crate::options::Act::SitesRadio(i) => st.sites_cookie = i.min(1),
                         crate::options::Act::ConnAllow => st.conn_allow = !st.conn_allow,
+                        crate::options::Act::ConnUp => {
+                            let top = if st.conn_allow { 64 } else { 32 };
+                            st.conn = (st.conn + 1).min(top);
+                        }
+                        crate::options::Act::ConnDown => st.conn = st.conn.saturating_sub(1).max(1),
                         crate::options::Act::ConnLimits => st.conn_limits = !st.conn_limits,
                         crate::options::Act::ConnWarn => st.conn_warn = !st.conn_warn,
                         crate::options::Act::RemoteOn => st.remote_on = !st.remote_on,
@@ -1162,6 +1184,8 @@ impl Skin {
                     if !folder.is_empty() {
                         e.download_dir = std::path::PathBuf::from(folder);
                     }
+                    // the connection count, as the spinner shows it
+                    e.connections = self.opts_state.conn;
                     let ok = l.apply_settings(&e);
                     self.diag.write(&format!("options save ok={ok}"));
                 }
@@ -1435,6 +1459,26 @@ impl Skin {
         }
 
         self.screenshot_tick(ctx);
+    }
+
+    /// Links handed over by the browser add-in. An ordinary file link starts at
+    /// once, the way it always has. A video page is different: the window comes
+    /// to the front with the address filled in and nothing pressed, because the
+    /// choice of quality and the start are his.
+    fn take_incoming(&mut self, ctx: &egui::Context) {
+        for inc in crate::bridge::take_incoming() {
+            if inc.video {
+                self.addurl = crate::addurl::AddUrl { url: inc.url, ..Default::default() };
+                self.addurl_open = true;
+                ctx.send_viewport_cmd(egui::ViewportCommand::Visible(true));
+                ctx.send_viewport_cmd(egui::ViewportCommand::Focus);
+                ctx.request_repaint();
+            } else if let Some(l) = &self.live {
+                if let Some(id) = l.add(&inc.url) {
+                    l.start(id);
+                }
+            }
+        }
     }
 
     /// The numbers the overlay shows and the log keeps, on one line.
@@ -1876,6 +1920,7 @@ impl Skin {
                         self.opts_state.ua = s.user_agent.clone();
                     }
                     self.opts_state.ua_auto = true;
+                    self.opts_state.conn = s.connections;
                 }
             }
             Cmd::Scheduler => self.sched_open = true,
@@ -2019,6 +2064,8 @@ impl Skin {
 impl eframe::App for Skin {
     fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
         let ctx = ui.ctx().clone();
+        // links the browser add-in handed over since the last frame
+        self.take_incoming(&ctx);
         // a double click on the notification-area icon brings the window back
         if self.opts.window == Win::Main {
             crate::tray::poll_restore(&ctx);

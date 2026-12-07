@@ -81,6 +81,10 @@ pub struct DownloadRecord {
     pub error: Option<String>,
     #[serde(default)]
     pub connections: u32,
+    /// (start, position, end, active) of every segment the engine is running.
+    /// Empty on a list that came from the sample file, which has no engine.
+    #[serde(default)]
+    pub segments: Vec<(u64, u64, u64, bool)>,
     #[serde(default)]
     pub category: String,
     pub added_at: DateTime<Utc>,

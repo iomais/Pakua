@@ -24,12 +24,20 @@ pub const FRONT_PORT: u16 = 9614;
 static TOKEN: OnceLock<String> = OnceLock::new();
 /// The `/config` answer (the engine's settings), set once at start.
 static CONFIG: OnceLock<Box<dyn Fn() -> String + Send + Sync>> = OnceLock::new();
-/// URLs handed over by the extension, picked up by the app's frame loop.
-static QUEUE: Mutex<Vec<String>> = Mutex::new(Vec::new());
+/// A link the add-in handed over. `video` marks a video page: he wants that one
+/// shown in the Add URL window, idle, so he presses Start himself.
+#[derive(Clone, Debug)]
+pub struct Incoming {
+    pub url: String,
+    pub video: bool,
+}
+
+/// Links handed over by the extension, picked up by the app's frame loop.
+static QUEUE: Mutex<Vec<Incoming>> = Mutex::new(Vec::new());
 /// How many requests the extension made that this build cannot serve yet.
 static UNSUPPORTED: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
 
-pub fn take_urls() -> Vec<String> {
+pub fn take_incoming() -> Vec<Incoming> {
     let mut q = QUEUE.lock().unwrap_or_else(|e| e.into_inner());
     std::mem::take(&mut *q)
 }
@@ -163,8 +171,13 @@ pub fn route(method: &str, path: &str, body: &str) -> (u16, String) {
             if urls.is_empty() {
                 return (400, r#"{"error":"invalid request"}"#.to_string());
             }
+            // a video page: the add-in sends the page it came from, or a
+            // separate sound stream. That one is not started behind his back.
+            let video = ["sourcePage", "audioUrl"]
+                .iter()
+                .any(|k| v.get(*k).map(|x| !x.is_null()).unwrap_or(false));
             if let Ok(mut q) = QUEUE.lock() {
-                q.extend(urls);
+                q.extend(urls.into_iter().map(|url| Incoming { url, video }));
             }
             (200, r#"{"ok":true}"#.to_string())
         }

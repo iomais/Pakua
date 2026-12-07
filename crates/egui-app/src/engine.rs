@@ -128,6 +128,7 @@ mod win {
             status: status(v.status),
             error: v.error.clone(),
             connections: v.active_connections,
+            segments: v.segments.clone(),
             category: v.category.clone(),
             added_at: v.added_at,
             finished_at: v.finished_at,
@@ -154,12 +155,6 @@ mod win {
 
         /// The list, plus each running download's speed.
         pub fn snapshot(&self) -> (Vec<DownloadRecord>, Vec<(DownloadId, f64)>) {
-            // URLs handed over by the browser extension since the last frame
-            for url in crate::bridge::take_urls() {
-                if let Some(id) = self.add(&url) {
-                    self.start(id);
-                }
-            }
             let views = self.mgr.snapshot();
             let records = views.iter().map(record).collect();
             let speeds = views.iter().map(|v| (v.id, v.speed)).collect();
@@ -171,7 +166,13 @@ mod win {
             if url.is_empty() {
                 return None;
             }
-            let req = em::NewDownload { url: url.to_string(), ..Default::default() };
+            // the count is passed, not left to the engine's own default: what
+            // Options shows is what this download gets
+            let req = em::NewDownload {
+                url: url.to_string(),
+                connections: Some(self.mgr.settings().connections()),
+                ..Default::default()
+            };
             let id = self.mgr.add(req);
             self.mgr.start(id);
             Some(id)

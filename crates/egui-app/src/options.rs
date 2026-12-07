@@ -82,6 +82,8 @@ pub struct State {
     pub adapter: usize,
     pub pasv: bool,
     /// Connection: the "allow more than 32" box, the limits box and its warning
+    /// the connections per download, as the engine's setting holds it
+    pub conn: u32,
     pub conn_allow: bool,
     pub conn_limits: bool,
     pub conn_warn: bool,
@@ -122,6 +124,7 @@ impl Default for State {
             proxy_proto: [false, false, false],
             adapter: 0,
             pasv: true,
+            conn: 8,
             conn_allow: false,
             conn_limits: false,
             conn_warn: true,
@@ -544,6 +547,9 @@ pub enum Act {
     SitesRadio(usize),
     /// Connection: the "allow more than 32" box, the limits box, its warning
     ConnAllow,
+    /// the connection spinner's two halves
+    ConnUp,
+    ConnDown,
     ConnLimits,
     ConnWarn,
     /// Remote control: its top box
@@ -1446,8 +1452,12 @@ fn page_connection(
     text_at(ctx, p, Pos2::new(bx + 46.0, y + 3.0), label, met.font_ui, pal.text, false);
     let lw = galley(ctx, label, met.font_ui, false).size().x;
     let spin = Rect::from_min_size(Pos2::new(bx + 46.0 + lw + 8.0, y), Vec2::new(64.0, 21.0));
-    spinner(ctx, p, spin, "8", true, pal, met);
-    hits.push((spin, Act::Info("Max. connections: Program A opens 8 connections for each download. This build does not change it yet.")));
+    let value = st.conn.to_string();
+    spinner(ctx, p, spin, &value, true, pal, met);
+    // the arrows are live: the number written here is the one the engine uses
+    let arrow = Rect::from_min_size(Pos2::new(spin.right() - 18.0, spin.top()), Vec2::new(18.0, spin.height()));
+    hits.push((Rect::from_min_size(arrow.min, Vec2::new(arrow.width(), arrow.height() * 0.5)), Act::ConnUp));
+    hits.push((Rect::from_min_size(Pos2::new(arrow.left(), arrow.center().y), Vec2::new(arrow.width(), arrow.height() * 0.5)), Act::ConnDown));
     y += 28.0;
     let boxr = Rect::from_min_size(Pos2::new(bx + 22.0, y + 1.0), Vec2::splat(13.0));
     checkbox(p, boxr, st.conn_allow, true, pal);

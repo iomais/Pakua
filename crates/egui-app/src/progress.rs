@@ -139,9 +139,18 @@ pub fn paint(
     details: bool,
 ) -> Hits {
     let pct = rec.progress().unwrap_or(0.0) * 100.0;
+    let conns = rec.connections.max(1);
+    // the live count is the engine's own: how many segments are running right
+    // now. With no segments reported, the engine's active count stands alone.
+    let live = if rec.segments.is_empty() {
+        rec.connections
+    } else {
+        rec.segments.iter().filter(|s| s.3).count() as u32
+    };
     let cap = Rect::from_min_size(r.min, Vec2::new(r.width(), CAPTION_H));
     let hot = crate::app::caption_hot(ctx, cap);
-    crate::app::paint_caption(ctx, p, cap, &format!("{}% {}", pct as u32, rec.file_name), pal, met, hot);
+    let title = format!("{}% {} - {} conn", pct as u32, rec.file_name, live);
+    crate::app::paint_caption(ctx, p, cap, &title, pal, met, hot);
 
     let top = r.top() + CAPTION_H;
     p.rect_filled(Rect::from_min_max(Pos2::new(r.left(), top), r.max), CornerRadius::ZERO, pal.window);
@@ -311,26 +320,51 @@ pub fn paint(
     p.rect_filled(seg, CornerRadius::ZERO, Color32::WHITE);
     p.rect_stroke(seg, CornerRadius::ZERO, Stroke::new(1.0, Color32::from_rgb(0x65, 0x6b, 0x7b)), StrokeKind::Inside);
     let inner = seg.shrink(1.0);
-    let rows = SEG_ROWS.len();
-    let rh = inner.height() / rows as f32;
+    let seg_rows = SEG_ROWS.len();
+    let rh = inner.height() / seg_rows as f32;
     let done = rec.progress().unwrap_or(0.0);
-    let conns = rec.connections.max(1);
+    let total_size = rec.total_size.unwrap_or(0).max(1) as f64;
+    // where a byte sits across the bar, 0 at the left edge
+    let at = |b: u64| inner.left() + inner.width() * (b as f64 / total_size) as f32;
     for (i, (missing, have, start)) in SEG_ROWS.iter().enumerate() {
         let y0 = inner.top() + i as f32 * rh;
         let rr = Rect::from_min_size(Pos2::new(inner.left(), y0), Vec2::new(inner.width(), rh.ceil()));
         p.rect_filled(rr, CornerRadius::ZERO, hex(*missing));
-        let w = inner.width() * done;
-        if w > 0.5 {
-            p.rect_filled(
-                Rect::from_min_size(Pos2::new(inner.left(), y0), Vec2::new(w, rh.ceil())),
-                CornerRadius::ZERO,
-                hex(*have),
-            );
+        if rec.segments.is_empty() {
+            // no segment detail: the one honest thing to draw is the whole
+            // download's progress
+            let w = inner.width() * done;
+            if w > 0.5 {
+                p.rect_filled(
+                    Rect::from_min_size(Pos2::new(inner.left(), y0), Vec2::new(w, rh.ceil())),
+                    CornerRadius::ZERO,
+                    hex(*have),
+                );
+            }
+        } else {
+            // the part of each segment that is really here
+            for (s0, pos, _end, _active) in &rec.segments {
+                let (x0, x1) = (at(*s0), at(*pos));
+                if x1 - x0 > 0.5 {
+                    p.rect_filled(
+                        Rect::from_min_size(Pos2::new(x0, y0), Vec2::new(x1 - x0, rh.ceil())),
+                        CornerRadius::ZERO,
+                        hex(*have),
+                    );
+                }
+            }
         }
         // each connection's start position
-        for c in 1..conns {
-            let x = inner.left() + inner.width() * c as f32 / conns as f32;
-            p.line_segment([Pos2::new(x, y0), Pos2::new(x, y0 + rh.ceil())], Stroke::new(1.0, hex(*start)));
+        if rec.segments.is_empty() {
+            for c in 1..conns {
+                let x = inner.left() + inner.width() * c as f32 / conns as f32;
+                p.line_segment([Pos2::new(x, y0), Pos2::new(x, y0 + rh.ceil())], Stroke::new(1.0, hex(*start)));
+            }
+        } else {
+            for (s0, _, _, _) in rec.segments.iter().skip(1) {
+                let x = at(*s0);
+                p.line_segment([Pos2::new(x, y0), Pos2::new(x, y0 + rh.ceil())], Stroke::new(1.0, hex(*start)));
+            }
         }
     }
 
@@ -363,26 +397,34 @@ pub fn paint(
     );
     let row_h = 17.0;
     let visible = (body_bottom - body_top).max(1.0);
-    let total = conns as f32 * row_h;
+    // One row per segment the engine really runs, with the bytes that segment
+    // has. With no segment detail, one row per live connection and a dash in
+    // the number columns: nothing invented, ever.
+    const DASH: &str = "\u{2014}";
+    let rows: Vec<[String; 3]> = if rec.segments.is_empty() {
+        (0..conns).map(|c| [format!("{}", c + 1), DASH.to_string(), DASH.to_string()]).collect()
+    } else {
+        rec.segments
+            .iter()
+            .enumerate()
+            .map(|(i, (s0, pos, _end, active))| {
+                let here = pos.saturating_sub(*s0);
+                let info = if *active { "Receiving data...".to_string() } else { rec.status.label().to_string() };
+                [format!("{}", i + 1), model::fmt_size(here), info]
+            })
+            .collect()
+    };
+    let total = rows.len() as f32 * row_h;
     let max_scroll = (total - visible).max(0.0);
     let scroll_px = conn_scroll.clamp(0.0, 1.0) * max_scroll;
     let rows_clip = Rect::from_min_max(Pos2::new(table.left() + 1.0, body_top), Pos2::new(sb.left() - 1.0, body_bottom));
     let body_painter = p.with_clip_rect(rows_clip);
-    let per = rec.downloaded / conns.max(1) as u64;
-    for c in 0..conns {
+    for (c, values) in rows.iter().enumerate() {
         let y = body_top - scroll_px + c as f32 * row_h;
         if y + row_h < body_top || y > body_bottom {
             continue;
         }
-        // a little jitter, so the rows do not read as one number repeated
-        let jitter = (c as u64 * 37 % 900) * 1024;
-        let bytes = per.saturating_sub(jitter) + if c == 0 { jitter } else { 0 };
         let mut x = table.left() + 1.0;
-        let values = [
-            format!("{}", c + 1),
-            model::fmt_size(bytes),
-            if rec.status.is_running() { "Receiving data...".to_string() } else { rec.status.label().to_string() },
-        ];
         for (i, v) in values.iter().enumerate() {
             let cw = if i == cols.len() - 1 { table.right() - 1.0 - x } else { cols[i].1 };
             let cell = Rect::from_min_size(Pos2::new(x, y), Vec2::new(cw, row_h));
