@@ -23,13 +23,25 @@ pub struct State {
     /// start and stop time, in minutes after midnight
     pub start_min: u32,
     pub stop_min: u32,
+    /// the "Once at" date: how many days after today, and whether its list is open
+    pub date_day: usize,
+    pub date_open: bool,
     /// the page's check boxes, in the order they are drawn
     pub checks: Vec<bool>,
 }
 
 impl Default for State {
     fn default() -> Self {
-        State { sel: 0, tab: 0, mode: 0, start_min: 23 * 60, stop_min: 7 * 60 + 30, checks: vec![false; 24] }
+        State {
+            sel: 0,
+            tab: 0,
+            mode: 0,
+            start_min: 23 * 60,
+            stop_min: 7 * 60 + 30,
+            date_day: 0,
+            date_open: false,
+            checks: vec![false; 24],
+        }
     }
 }
 const DAYS: [&str; 7] = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
@@ -168,8 +180,9 @@ pub fn paint(
     text_at(ctx, p, Pos2::new(lx + 36.0, y), "Once at", met.font_ui, pal.text_disabled, false);
     let date = Rect::from_min_size(Pos2::new(body.left() + 96.0, y - 2.0), Vec2::new(206.0, 21.0));
     field(p, date, pal);
-    text_at(ctx, p, Pos2::new(date.left() + 6.0, y), "Saturday, November 7, 2026", met.font_ui, pal.text, false);
+    text_at(ctx, p, Pos2::new(date.left() + 6.0, y), &date_label(st.date_day), met.font_ui, pal.text, false);
     crate::icons::split_arrow(p, Rect::from_min_size(Pos2::new(date.right() - 18.0, y + 1.0), Vec2::new(12.0, 12.0)), pal.toolbar_arrow);
+    hits.push((date, Act::DateCombo));
     y += 22.0;
 
     // daily + the days
@@ -270,7 +283,35 @@ pub fn paint(
         hits.push((b, act));
     }
 
+    // the date list is drawn last so it sits over the page, and its catch-all
+    // is first in the hits so any other press only closes it
+    if st.date_open {
+        const N: usize = 14;
+        let eh = 18.0;
+        let h = eh * N as f32 + 2.0;
+        let top = if date.bottom() + h <= r.bottom() - 40.0 { date.bottom() } else { (date.top() - h).max(o.y + 4.0) };
+        let list = Rect::from_min_size(Pos2::new(date.left(), top), Vec2::new(date.width(), h));
+        p.rect_filled(list, CornerRadius::ZERO, pal.menu);
+        p.rect_stroke(list, CornerRadius::ZERO, Stroke::new(1.0, pal.menu_border), StrokeKind::Inside);
+        for i in 0..N {
+            let row = Rect::from_min_size(Pos2::new(list.left() + 1.0, list.top() + 1.0 + eh * i as f32), Vec2::new(list.width() - 2.0, eh));
+            if i == st.date_day {
+                p.rect_filled(row, CornerRadius::ZERO, pal.menu_hot);
+            }
+            text_at(ctx, p, Pos2::new(row.left() + 6.0, row.center().y - 7.0), &date_label(i), met.font_ui, pal.text, false);
+            hits.push((row, Act::DatePick(i)));
+        }
+        hits.insert(0, (r, Act::DateClose));
+    }
+
     hits
+}
+
+/// "Monday, December 7, 2026": the date `day` days from today, as B writes it.
+fn date_label(day: usize) -> String {
+    use chrono::Datelike;
+    let d = chrono::Local::now().date_naive() + chrono::Days::new(day as u64);
+    format!("{}, {} {}, {}", d.format("%A"), d.format("%B"), d.day(), d.year())
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -283,6 +324,10 @@ pub enum Act {
     /// a spinner arrow: the start time or the stop time, by so many minutes
     SpinStart(i32),
     SpinStop(i32),
+    /// the "Once at" date box, its list, and a press anywhere else that closes it
+    DateCombo,
+    DatePick(usize),
+    DateClose,
     Tab(usize),
     NewQueue,
     Delete,

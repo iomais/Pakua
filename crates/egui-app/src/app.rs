@@ -780,6 +780,12 @@ impl Skin {
                             }
                         }
                         crate::sched::Act::Mode(m) => st.mode = *m,
+                        crate::sched::Act::DateCombo => st.date_open = !st.date_open,
+                        crate::sched::Act::DatePick(i) => {
+                            st.date_day = *i;
+                            st.date_open = false;
+                        }
+                        crate::sched::Act::DateClose => st.date_open = false,
                         crate::sched::Act::SpinStart(d) => {
                             st.start_min = (*d as i32 + st.start_min as i32).rem_euclid(24 * 60) as u32
                         }

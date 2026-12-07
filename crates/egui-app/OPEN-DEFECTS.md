@@ -22,6 +22,10 @@ file; a release only happens when the user says so.
 - Scheduler time spinners: the up and down arrows on the start and stop
   fields move the time by a minute (11:00 PM -> 11:01 PM, 7:30 AM -> 7:31 AM),
   and the default render is unchanged. Verified on screen.
+- Scheduler date combo: the "Once at" box opens a fourteen-day list starting
+  today, the set day is highlighted, a pick writes it into the box and closes
+  the list, and a press anywhere else only closes it. Verified on screen. The
+  date is live now, so any older Scheduler shot shows a stale date.
 - Duplicate address: the Add URL OK asks "already in the download list, add it
   again under a new name?", and a duplicate that is wanted gets "name (1).ext".
 - After Add URL OK the main window is shown and focused again.
@@ -66,9 +70,9 @@ file; a release only happens when the user says so.
   the first normal launch. "Add to browser" (v0.1.3 and later) writes it,
   copies the path and opens the extensions page.
 
-- Scheduler, still dead: the date combo, the "Shut down" combo, the retries
-  field, the "…" file button and the file field have no hit targets, so
-  clicking them does nothing. The radios, the check boxes
+- Scheduler, still dead: the "Shut down" combo, the retries field, the "…"
+  file button and the file field have no hit targets, so clicking them does
+  nothing. The radios, the check boxes
   (including Daily and the seven day boxes), the queue list, New/Delete, both
   tabs and the five bottom buttons all take clicks now.
 - `screens/01-main.png` is stale: Stop All is now enabled (black label) because
