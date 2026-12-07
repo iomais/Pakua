@@ -1,6 +1,6 @@
 <div align="center">
 
-# Pakua Download
+# Pakua download manager
 
 برنامج سطح مكتب لنظام ويندوز، مكتوب بلغة Rust
 
