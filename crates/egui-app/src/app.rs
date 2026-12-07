@@ -962,6 +962,11 @@ impl Skin {
                         crate::options::Act::CategoryClose => st.combo_open = None,
                         crate::options::Act::Info(msg) => Skin::info_box("Pakua Download - Options", msg),
                         crate::options::Act::RegRadio(i) => st.reg_system = i == 0,
+                        crate::options::Act::AcctCheck(i) => {
+                            if let Some(v) = st.acct.get_mut(i) {
+                                *v = !*v;
+                            }
+                        }
                         crate::options::Act::SoundCheck(i) => {
                             if let Some(v) = st.sounds.get_mut(i) {
                                 *v = !*v;

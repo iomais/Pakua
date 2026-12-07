@@ -68,7 +68,11 @@ combo). Check boxes, every combo and every page's OK/Help answer.
 Sounds "Sound settings" is built too: the Event / Sound file table with its
 four event rows, and B's greyed Browse… / Play.
 
-Still to build: Proxy / Socks, Sites Logins, Accounts, Connection, Remote.
+Accounts "Debrid service accounts" is built: the Service / Account / State table,
+Add… plus the three greyed buttons, the orange experimental note, both check
+boxes and B's help paragraphs.
+
+Still to build: Proxy / Socks, Sites Logins, Connection, Remote.
 (Connection has no screenshot from him yet, so it waits.)
 
 Where A has nothing behind a control, the page says so instead of pretending:

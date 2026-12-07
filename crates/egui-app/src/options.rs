@@ -33,6 +33,7 @@ pub const TABS: [&str; 12] = [
 pub const DOWNLOADS: usize = 9;
 pub const GENERAL: usize = 6;
 pub const SAVE_TO: usize = 8;
+pub const ACCOUNTS: usize = 2;
 pub const SOUNDS: usize = 3;
 pub const REGIONAL: usize = 4;
 pub const ARCHIVES: usize = 5;
@@ -63,6 +64,8 @@ pub struct State {
     pub arch: [bool; 4],
     /// Sounds: the four event rows
     pub sounds: [bool; 4],
+    /// Accounts: its two check boxes
+    pub acct: [bool; 2],
     pub arch_combo: usize,
     /// which combo on the page has its list open, if any
     pub combo_open: Option<usize>,
@@ -88,6 +91,7 @@ impl Default for State {
             reg: [0, 0, 0],
             arch: [false, false, true, true],
             sounds: [false, false, false, false],
+            acct: [true, false],
             arch_combo: 0,
             combo_open: None,
         }
@@ -162,6 +166,7 @@ enum Glyph {
     Calendar,
     Box,
     Speaker,
+    Key,
 }
 
 fn head(ctx: &egui::Context, p: &Painter, page: &Rect, pal: &Palette, met: &Metrics, title: &str, glyph: Glyph) -> f32 {
@@ -181,6 +186,12 @@ fn head(ctx: &egui::Context, p: &Painter, page: &Rect, pal: &Palette, met: &Metr
             p.rect_stroke(r, CornerRadius::same(2), Stroke::new(1.6, pal.accent), StrokeKind::Inside);
             p.line_segment([Pos2::new(r.left(), r.top() + 7.0), Pos2::new(r.right(), r.top() + 7.0)], Stroke::new(1.4, pal.accent));
             p.line_segment([Pos2::new(r.center().x, r.top() + 7.0), Pos2::new(r.center().x, r.bottom())], Stroke::new(1.4, pal.accent));
+        }
+        Glyph::Key => {
+            let ring = Pos2::new(c.x - 5.0, c.y - 5.0);
+            p.circle_stroke(ring, 5.0, Stroke::new(1.8, pal.accent));
+            p.line_segment([Pos2::new(ring.x + 4.0, ring.y + 4.0), Pos2::new(c.x + 10.0, c.y + 10.0)], Stroke::new(1.8, pal.accent));
+            p.line_segment([Pos2::new(c.x + 6.0, c.y + 6.0), Pos2::new(c.x + 9.0, c.y + 3.0)], Stroke::new(1.6, pal.accent));
         }
         Glyph::Speaker => {
             let r = Rect::from_center_size(c, Vec2::new(20.0, 18.0));
@@ -323,6 +334,9 @@ pub fn paint(
     }
     if st.page == SAVE_TO {
         return page_save_to(ctx, p, &page, pal, met, st, hits);
+    }
+    if st.page == ACCOUNTS {
+        return page_accounts(ctx, p, &page, pal, met, st, hits);
     }
     if st.page == SOUNDS {
         return page_sounds(ctx, p, &page, pal, met, st, hits);
@@ -501,6 +515,8 @@ pub enum Act {
     ArchCheck(usize),
     /// a check box on the Sounds page, by its event
     SoundCheck(usize),
+    /// a check box on the Accounts page, by its row
+    AcctCheck(usize),
     /// a combo by its id, the entry picked, and a press that closes the list
     ComboOpen(usize),
     ComboPick(usize, usize),
@@ -994,6 +1010,86 @@ fn page_sounds(
     let play = Rect::from_min_size(Pos2::new(split + 14.0, table.bottom() + 14.0), Vec2::new(84.0, 21.0));
     button_off(ctx, p, browse, "Browse…", pal, met);
     button_off(ctx, p, play, "Play", pal, met);
+
+    bottom_buttons(ctx, p, page, pal, met, &mut hits);
+    hits
+}
+
+/// B's Accounts page: "Debrid service accounts".
+fn page_accounts(
+    ctx: &egui::Context,
+    p: &Painter,
+    page: &Rect,
+    pal: &Palette,
+    met: &Metrics,
+    st: &State,
+    mut hits: Vec<(Rect, Act)>,
+) -> Vec<(Rect, Act)> {
+    let y = head(ctx, p, page, pal, met, "Debrid service accounts", Glyph::Key);
+    let bx = page.left() + 22.0;
+    let inner = page.right() - 22.0;
+
+    // the table: Service / Account / State, with no rows
+    let table = Rect::from_min_max(Pos2::new(bx, y), Pos2::new(inner, y + 130.0));
+    p.rect_filled(table, CornerRadius::ZERO, Color32::WHITE);
+    p.rect_stroke(table, CornerRadius::ZERO, Stroke::new(1.0, Color32::from_rgb(0xa0, 0xa0, 0xa0)), StrokeKind::Inside);
+    let head_h = 18.0;
+    p.line_segment([Pos2::new(table.left(), table.top() + head_h), Pos2::new(table.right(), table.top() + head_h)], Stroke::new(1.0, Color32::from_rgb(0xc0, 0xc0, 0xc0)));
+    for (fx, label) in [(0.0, "Service"), (0.32, "Account"), (0.6, "State")] {
+        let x = table.left() + table.width() * fx;
+        if fx > 0.0 {
+            p.line_segment([Pos2::new(x, table.top()), Pos2::new(x, table.bottom())], Stroke::new(1.0, Color32::from_rgb(0xc0, 0xc0, 0xc0)));
+        }
+        text_at(ctx, p, Pos2::new(x + 6.0, table.top() + 3.0), label, met.font_ui, pal.text, false);
+    }
+
+    // the four buttons under it
+    let mut bx2 = bx;
+    let add = Rect::from_min_size(Pos2::new(bx2, table.bottom() + 6.0), Vec2::new(62.0, 21.0));
+    button(ctx, p, add, "Add…", false, pal, met);
+    hits.push((add, Act::Info("Debrid accounts: Program A has no account store, so there is nothing to add yet.")));
+    bx2 += 62.0 + 8.0;
+    for label in ["Remove", "Up", "Down"] {
+        let b = Rect::from_min_size(Pos2::new(bx2, table.bottom() + 6.0), Vec2::new(72.0, 21.0));
+        button_off(ctx, p, b, label, pal, met);
+        bx2 += 72.0 + 8.0;
+    }
+
+    // the orange note
+    let mut ny = table.bottom() + 34.0;
+    for line in ["Experimental: built from the services' public API documentation, not yet", "confirmed with real accounts."] {
+        text_at(ctx, p, Pos2::new(bx, ny), line, met.font_ui, Color32::from_rgb(0xc0, 0x6a, 0x1e), false);
+        ny += 15.0;
+    }
+
+    ny += 6.0;
+    for (i, label) in [
+        "Download supported file-host links through these accounts",
+        "Send torrents and magnet links to the first account instead of to peers",
+    ]
+    .iter()
+    .enumerate()
+    {
+        let boxr = Rect::from_min_size(Pos2::new(bx, ny + 1.0), Vec2::splat(13.0));
+        checkbox(p, boxr, st.acct[i], true, pal);
+        text_at(ctx, p, Pos2::new(boxr.right() + 8.0, ny), label, met.font_ui, pal.text, false);
+        hits.push((Rect::from_min_size(Pos2::new(bx, ny - 2.0), Vec2::new(page.width() - 44.0, 18.0)), Act::AcctCheck(i)));
+        ny += 22.0;
+    }
+
+    ny += 6.0;
+    let para = [
+        "A debrid service downloads a file host's link with your own paid account and gives",
+        "Pakua Download a direct link. Use only your own account: sharing an account or its links",
+        "breaks the services' terms and can get it suspended. Downloads the browser already",
+        "started stay as they are.",
+    ];
+    for line in para {
+        text_at(ctx, p, Pos2::new(bx, ny), line, met.font_ui, pal.text, false);
+        ny += 15.0;
+    }
+    ny += 4.0;
+    text_at(ctx, p, Pos2::new(bx, ny), "Sign-ins and passwords are kept in Windows Credential Manager.", met.font_ui, pal.text, false);
 
     bottom_buttons(ctx, p, page, pal, met, &mut hits);
     hits
