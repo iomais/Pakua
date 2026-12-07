@@ -224,109 +224,19 @@ enum Glyph {
 
 fn head(ctx: &egui::Context, p: &Painter, page: &Rect, pal: &Palette, met: &Metrics, title: &str, glyph: Glyph) -> f32 {
     let c = Pos2::new(page.left() + 34.0, page.top() + 32.0);
-    match glyph {
-        Glyph::Calendar => {
-            let r = Rect::from_center_size(c, Vec2::new(22.0, 20.0));
-            p.rect_stroke(r, CornerRadius::same(2), Stroke::new(1.6, pal.accent), StrokeKind::Inside);
-            p.line_segment([Pos2::new(r.left(), r.top() + 6.0), Pos2::new(r.right(), r.top() + 6.0)], Stroke::new(1.4, pal.accent));
-            p.line_segment([Pos2::new(r.left() + 5.0, r.top() - 2.0), Pos2::new(r.left() + 5.0, r.top() + 3.0)], Stroke::new(1.6, pal.accent));
-            p.line_segment([Pos2::new(r.right() - 5.0, r.top() - 2.0), Pos2::new(r.right() - 5.0, r.top() + 3.0)], Stroke::new(1.6, pal.accent));
-            p.line_segment([Pos2::new(r.left() + 5.0, r.top() + 12.0), Pos2::new(r.left() + 9.0, r.top() + 12.0)], Stroke::new(1.4, pal.accent));
-            p.line_segment([Pos2::new(r.left() + 12.0, r.top() + 12.0), Pos2::new(r.right() - 5.0, r.top() + 12.0)], Stroke::new(1.4, pal.accent));
-        }
-        Glyph::Box => {
-            let r = Rect::from_center_size(c, Vec2::new(20.0, 20.0));
-            p.rect_stroke(r, CornerRadius::same(2), Stroke::new(1.6, pal.accent), StrokeKind::Inside);
-            p.line_segment([Pos2::new(r.left(), r.top() + 7.0), Pos2::new(r.right(), r.top() + 7.0)], Stroke::new(1.4, pal.accent));
-            p.line_segment([Pos2::new(r.center().x, r.top() + 7.0), Pos2::new(r.center().x, r.bottom())], Stroke::new(1.4, pal.accent));
-        }
-        Glyph::Key => {
-            let ring = Pos2::new(c.x - 5.0, c.y - 5.0);
-            p.circle_stroke(ring, 5.0, Stroke::new(1.8, pal.accent));
-            p.line_segment([Pos2::new(ring.x + 4.0, ring.y + 4.0), Pos2::new(c.x + 10.0, c.y + 10.0)], Stroke::new(1.8, pal.accent));
-            p.line_segment([Pos2::new(c.x + 6.0, c.y + 6.0), Pos2::new(c.x + 9.0, c.y + 3.0)], Stroke::new(1.6, pal.accent));
-        }
-        Glyph::Speaker => {
-            let r = Rect::from_center_size(c, Vec2::new(20.0, 18.0));
-            p.add(egui::Shape::convex_polygon(
-                vec![Pos2::new(r.left(), r.center().y - 4.0), Pos2::new(r.left() + 6.0, r.center().y - 4.0), Pos2::new(r.left() + 12.0, r.top()), Pos2::new(r.left() + 12.0, r.bottom()), Pos2::new(r.left() + 6.0, r.center().y + 4.0), Pos2::new(r.left(), r.center().y + 4.0)],
-                pal.accent,
-                Stroke::NONE,
-            ));
-            for (k, rad) in [6.0f32, 10.0].iter().enumerate() {
-                let cx = r.left() + 12.0 + k as f32 * 2.0;
-                let mut prev: Option<Pos2> = None;
-                for a in 0..=12 {
-                    let t = -0.9 + a as f32 / 12.0 * 1.8;
-                    let pt = Pos2::new(cx + rad * t.cos() * 0.6, r.center().y + rad * t.sin());
-                    if let Some(q) = prev {
-                        p.line_segment([q, pt], Stroke::new(1.3, pal.accent));
-                    }
-                    prev = Some(pt);
-                }
-            }
-        }
-        Glyph::Shield => {
-            let pts = vec![
-                Pos2::new(c.x, c.y - 11.0),
-                Pos2::new(c.x + 10.0, c.y - 7.0),
-                Pos2::new(c.x + 10.0, c.y + 2.0),
-                Pos2::new(c.x, c.y + 11.0),
-                Pos2::new(c.x - 10.0, c.y + 2.0),
-                Pos2::new(c.x - 10.0, c.y - 7.0),
-            ];
-            p.add(egui::Shape::convex_polygon(pts, pal.accent, Stroke::NONE));
-        }
-        Glyph::Doc => {
-            let r = Rect::from_center_size(Pos2::new(c.x - 2.0, c.y), Vec2::new(18.0, 22.0));
-            p.rect_stroke(r, CornerRadius::same(2), Stroke::new(1.6, pal.accent), StrokeKind::Inside);
-            p.line_segment([Pos2::new(r.right() - 6.0, r.top()), Pos2::new(r.right(), r.top() + 6.0)], Stroke::new(1.6, pal.accent));
-            p.line_segment([Pos2::new(r.right() - 6.0, r.top()), Pos2::new(r.right() - 6.0, r.top() + 6.0)], Stroke::new(1.6, pal.accent));
-            p.line_segment([Pos2::new(r.right() - 6.0, r.top() + 6.0), Pos2::new(r.right(), r.top() + 6.0)], Stroke::new(1.6, pal.accent));
-            p.line_segment([Pos2::new(r.center().x, r.center().y - 3.0), Pos2::new(r.center().x, r.center().y + 6.0)], Stroke::new(1.6, pal.accent));
-            p.line_segment([Pos2::new(r.center().x - 4.0, r.center().y + 2.0), Pos2::new(r.center().x + 4.0, r.center().y + 2.0)], Stroke::new(1.6, pal.accent));
-        }
-        Glyph::Net => {
-            // three boxes joined by lines, the shape B puts on its Connection page
-            let boxes = [
-                Rect::from_center_size(Pos2::new(c.x, c.y - 8.0), Vec2::new(9.0, 7.0)),
-                Rect::from_center_size(Pos2::new(c.x - 8.0, c.y + 7.0), Vec2::new(9.0, 7.0)),
-                Rect::from_center_size(Pos2::new(c.x + 8.0, c.y + 7.0), Vec2::new(9.0, 7.0)),
-            ];
-            for b in boxes {
-                p.rect_stroke(b, CornerRadius::same(1), Stroke::new(1.4, pal.accent), StrokeKind::Inside);
-            }
-            p.line_segment([Pos2::new(c.x, c.y - 4.5), Pos2::new(c.x, c.y + 3.5)], Stroke::new(1.3, pal.accent));
-            p.line_segment([Pos2::new(c.x - 8.0, c.y + 3.5), Pos2::new(c.x + 8.0, c.y + 3.5)], Stroke::new(1.3, pal.accent));
-            p.line_segment([Pos2::new(c.x - 8.0, c.y + 3.5), Pos2::new(c.x - 8.0, c.y + 3.5)], Stroke::new(1.3, pal.accent));
-        }
-        Glyph::Phone => {
-            let r = Rect::from_center_size(c, Vec2::new(13.0, 21.0));
-            p.rect_stroke(r, CornerRadius::same(2), Stroke::new(1.6, pal.accent), StrokeKind::Inside);
-            p.line_segment([Pos2::new(r.center().x - 2.0, r.bottom() - 2.5), Pos2::new(r.center().x + 2.0, r.bottom() - 2.5)], Stroke::new(1.4, pal.accent));
-        }
-        Glyph::Globe | Glyph::Folder => {}
-    }
-    let globe = glyph == Glyph::Globe;
-    if globe {
-        p.circle_stroke(c, 11.0, Stroke::new(1.6, pal.accent));
-        p.line_segment([Pos2::new(c.x - 11.0, c.y), Pos2::new(c.x + 11.0, c.y)], Stroke::new(1.4, pal.accent));
-        let mut prev: Option<Pos2> = None;
-        for k in 0..=24 {
-            let t = k as f32 / 24.0 * std::f32::consts::TAU;
-            let pt = Pos2::new(c.x + 5.2 * t.sin(), c.y - 11.0 * t.cos());
-            if let Some(q) = prev {
-                p.line_segment([q, pt], Stroke::new(1.2, pal.accent));
-            }
-            prev = Some(pt);
-        }
-    } else if glyph == Glyph::Folder {
-        // a folder
-        let body = Rect::from_min_size(Pos2::new(c.x - 11.0, c.y - 6.0), Vec2::new(22.0, 15.0));
-        p.rect_filled(Rect::from_min_size(Pos2::new(c.x - 11.0, c.y - 9.0), Vec2::new(9.0, 4.0)), CornerRadius::same(1), pal.accent);
-        p.rect_filled(body, CornerRadius::same(1), pal.accent);
-        p.line_segment([Pos2::new(body.left() + 2.0, body.top() + 5.0), Pos2::new(body.right() - 2.0, body.top() + 5.0)], Stroke::new(1.2, Color32::WHITE));
-    }
+    let name = match glyph {
+        Glyph::Globe => "language",
+        Glyph::Folder => "folder",
+        Glyph::Calendar => "calendar_month",
+        Glyph::Box => "inventory_2",
+        Glyph::Speaker => "volume_up",
+        Glyph::Key => "key",
+        Glyph::Shield => "shield",
+        Glyph::Doc => "description",
+        Glyph::Net => "hub",
+        Glyph::Phone => "smartphone",
+    };
+    crate::icons::msym::draw(p, Rect::from_center_size(c, Vec2::splat(28.0)), name, pal.accent);
     let g = galley(ctx, title, met.font_ui_bold, true);
     p.galley(Pos2::new(page.right() - 22.0 - g.size().x, page.top() + 22.0), g, pal.text);
     let ry = page.top() + 46.0;

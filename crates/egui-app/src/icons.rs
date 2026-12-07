@@ -6,8 +6,10 @@
 //! each icon is a few strokes and fills in a two-colour gradient, drawn into
 //! a rect the painter owns.
 
+#![allow(dead_code)]
+
 use crate::theme::Palette;
-use egui::{Align2, Color32, CornerRadius, FontId, Painter, Pos2, Rect, Shape, Stroke, StrokeKind, Vec2};
+use egui::{Align2, Color32, CornerRadius, FontFamily, FontId, Painter, Pos2, Rect, Shape, Stroke, StrokeKind, Vec2};
 
 fn lerp_c(a: Color32, b: Color32, t: f32) -> Color32 {
     let t = t.clamp(0.0, 1.0);
@@ -98,210 +100,32 @@ pub enum Tb {
 
 /// One toolbar glyph, in a 36x36 box.
 pub fn toolbar(p: &Painter, rect: Rect, which: Tb, enabled: bool) {
-    let c = rect.center();
-    let band = (rect.top() + 4.0, rect.bottom() - 4.0);
-    // B's classic toolbar is inked with each icon's own two colours; a
-    // disabled one is a flat grey.
-    let (top, bottom) = match which {
-        Tb::AddUrl => (Color32::from_rgb(0x8d, 0xdc, 0x6a), Color32::from_rgb(0x2f, 0x9e, 0x5f)),
-        Tb::AddTorrent => (Color32::from_rgb(0x9d, 0x8b, 0xf2), Color32::from_rgb(0x5b, 0x45, 0xb8)),
-        Tb::Resume => (Color32::from_rgb(0x7a, 0xcf, 0x86), Color32::from_rgb(0x2e, 0x9d, 0x52)),
-        Tb::Stop => (Color32::from_rgb(0xe8, 0x8a, 0x7a), Color32::from_rgb(0xc0, 0x3a, 0x2a)),
-        Tb::StopAll => (Color32::from_rgb(0x9a, 0x9a, 0x9a), Color32::from_rgb(0x6a, 0x6a, 0x6a)),
-        Tb::Delete => (Color32::from_rgb(0xb0, 0xb0, 0xb0), Color32::from_rgb(0x82, 0x82, 0x82)),
-        Tb::DeleteCompleted => (Color32::from_rgb(0xc2, 0x8a, 0xe0), Color32::from_rgb(0x7a, 0x3f, 0xa8)),
-        Tb::Options => (Color32::from_rgb(0x8f, 0x8f, 0xf2), Color32::from_rgb(0x4a, 0x4a, 0xc0)),
-        Tb::Scheduler => (Color32::from_rgb(0xd0, 0x8f, 0x8f), Color32::from_rgb(0xa0, 0x4a, 0x4a)),
-        Tb::StartQueue => (Color32::from_rgb(0x7f, 0xd0, 0xe8), Color32::from_rgb(0x2f, 0x7f, 0xd0)),
-        Tb::StopQueue => (Color32::from_rgb(0x9a, 0x9a, 0x9a), Color32::from_rgb(0x6a, 0x6a, 0x6a)),
+    let (name, ink) = match which {
+        Tb::AddUrl => ("add_link", Color32::from_rgb(0x2f, 0x9e, 0x5f)),
+        Tb::AddTorrent => ("cloud_download", Color32::from_rgb(0x5b, 0x45, 0xb8)),
+        Tb::Resume => ("play_arrow", Color32::from_rgb(0x2e, 0x9d, 0x52)),
+        Tb::Stop => ("stop", Color32::from_rgb(0xc0, 0x3a, 0x2a)),
+        Tb::StopAll => ("stop_circle", Color32::from_rgb(0x6a, 0x6a, 0x6a)),
+        Tb::Delete => ("delete", Color32::from_rgb(0xa0, 0x33, 0x2a)),
+        Tb::DeleteCompleted => ("delete_sweep", Color32::from_rgb(0x8a, 0x6a, 0x2a)),
+        Tb::Options => ("settings", Color32::from_rgb(0x4a, 0x6a, 0x8a)),
+        Tb::Scheduler => ("schedule", Color32::from_rgb(0x3a, 0x6a, 0x4a)),
+        Tb::StartQueue => ("play_circle", Color32::from_rgb(0x2f, 0x6f, 0xd0)),
+        Tb::StopQueue => ("pause_circle", Color32::from_rgb(0x8a, 0x4a, 0x2a)),
     };
-    let (top, bottom) = if enabled {
-        (top, bottom)
-    } else {
-        (Color32::from_rgb(0xbd, 0xbd, 0xbd), Color32::from_rgb(0x9a, 0x9a, 0x9a))
-    };
-    let ink = |y: f32| grad(top, bottom, band, y);
-    let w = 2.2;
-
-    match which {
-        Tb::AddUrl => {
-            // an outlined cross
-            let (a, b) = (12.0, 4.2);
-            let pts = vec![
-                Pos2::new(c.x - b, c.y - a),
-                Pos2::new(c.x + b, c.y - a),
-                Pos2::new(c.x + b, c.y - b),
-                Pos2::new(c.x + a, c.y - b),
-                Pos2::new(c.x + a, c.y + b),
-                Pos2::new(c.x + b, c.y + b),
-                Pos2::new(c.x + b, c.y + a),
-                Pos2::new(c.x - b, c.y + a),
-                Pos2::new(c.x - b, c.y + b),
-                Pos2::new(c.x - a, c.y + b),
-                Pos2::new(c.x - a, c.y - b),
-                Pos2::new(c.x - b, c.y - b),
-                Pos2::new(c.x - b, c.y - a),
-            ];
-            poly(p, &pts, w, top, bottom, band);
-        }
-        Tb::AddTorrent => {
-            // B's magnet: the horseshoe opens to the lower left, both pole
-            // ends squared off, drawn as one outline like the other glyphs
-            let (ro, ri, leg) = (8.8, 3.8, 7.2);
-            let rot = std::f32::consts::FRAC_PI_4;
-            let (s, co) = (rot.sin(), rot.cos());
-            let turn = |x: f32, y: f32| Pos2::new(c.x + x * co - y * s, c.y + x * s + y * co);
-            let n = 24;
-            let mut pts = Vec::new();
-            // over the top, outside
-            for i in 0..=n {
-                let a = std::f32::consts::PI + std::f32::consts::PI * i as f32 / n as f32;
-                pts.push(turn(ro * a.cos(), ro * a.sin()));
-            }
-            pts.push(turn(ro, leg));
-            pts.push(turn(ri, leg));
-            // back along the inside
-            for i in 0..=n {
-                let a = std::f32::consts::TAU - std::f32::consts::PI * i as f32 / n as f32;
-                pts.push(turn(ri * a.cos(), ri * a.sin()));
-            }
-            pts.push(turn(-ri, leg));
-            pts.push(turn(-ro, leg));
-            pts.push(turn(-ro, 0.0));
-            poly(p, &pts, w, top, bottom, band);
-            // the two pole ends: a heavier bar across the mouth of each leg
-            for sx in [-1.0f32, 1.0] {
-                let a = turn(sx * ro, leg);
-                let b = turn(sx * ri, leg);
-                p.line_segment([a, b], Stroke::new(w + 0.9, ink(leg + 4.0)));
-            }
-        }
-        Tb::Resume => {
-            p.circle_stroke(c, 11.0, Stroke::new(w, ink(c.y - 10.0)));
-            poly(p, &[Pos2::new(c.x, c.y - 6.0), Pos2::new(c.x, c.y + 6.0)], w, top, bottom, band);
-            poly(
-                p,
-                &[Pos2::new(c.x - 4.0, c.y + 2.5), Pos2::new(c.x, c.y + 6.5), Pos2::new(c.x + 4.0, c.y + 2.5)],
-                w,
-                top,
-                bottom,
-                band,
-            );
-        }
-        Tb::Stop => {
-            p.circle_stroke(c, 11.0, Stroke::new(w, ink(c.y - 10.0)));
-            p.rect_filled(Rect::from_center_size(c, Vec2::splat(9.5)), CornerRadius::same(1), ink(c.y));
-        }
-        Tb::StopAll => {
-            // a flat hand, outlined
-            let palm = Rect::from_min_max(Pos2::new(c.x - 7.5, c.y + 1.0), Pos2::new(c.x + 7.5, c.y + 12.0));
-            p.rect_stroke(palm, CornerRadius::same(3), Stroke::new(w, ink(c.y + 6.0)), StrokeKind::Middle);
-            for i in 0..4 {
-                let x = c.x - 5.0 + i as f32 * 3.3;
-                let h = if i == 0 { 5.5 } else if i == 3 { 7.0 } else { 8.5 };
-                poly(p, &[Pos2::new(x, c.y + 1.0), Pos2::new(x, c.y + 1.0 - h)], w - 0.4, top, bottom, band);
-            }
-            poly(p, &[Pos2::new(c.x - 7.5, c.y + 4.0), Pos2::new(c.x - 11.0, c.y + 7.5)], w - 0.4, top, bottom, band);
-        }
-        Tb::Delete | Tb::DeleteCompleted => {
-            let y0 = c.y - 9.0;
-            hbar(p, y0, c.x - 9.0, c.x + 9.0, 2.0, ink(y0));
-            poly(
-                p,
-                &[
-                    Pos2::new(c.x - 3.5, y0 - 1.0),
-                    Pos2::new(c.x - 3.5, y0 - 3.5),
-                    Pos2::new(c.x + 3.5, y0 - 3.5),
-                    Pos2::new(c.x + 3.5, y0 - 1.0),
-                ],
-                1.8,
-                top,
-                bottom,
-                band,
-            );
-            let body = vec![
-                Pos2::new(c.x - 6.5, y0 + 1.5),
-                Pos2::new(c.x - 5.5, c.y + 11.0),
-                Pos2::new(c.x + 5.5, c.y + 11.0),
-                Pos2::new(c.x + 6.5, y0 + 1.5),
-            ];
-            poly(p, &body, w - 0.2, top, bottom, band);
-            if which == Tb::DeleteCompleted {
-                tick(p, Pos2::new(c.x, c.y + 4.0), 9.0, 2.0, Color32::from_rgb(0x2e, 0x9d, 0x52));
-            } else {
-                for dx in [-2.5, 2.5] {
-                    poly(p, &[Pos2::new(c.x + dx, y0 + 4.0), Pos2::new(c.x + dx, c.y + 8.0)], 1.3, top, bottom, band);
-                }
-            }
-        }
-        Tb::Options => {
-            p.circle_stroke(c, 7.0, Stroke::new(w, ink(c.y)));
-            p.circle_stroke(c, 2.6, Stroke::new(w - 0.2, ink(c.y)));
-            for i in 0..8 {
-                let a = i as f32 * std::f32::consts::TAU / 8.0 + 0.39;
-                let p0 = Pos2::new(c.x + 6.5 * a.cos(), c.y + 6.5 * a.sin());
-                let p1 = Pos2::new(c.x + 11.0 * a.cos(), c.y + 11.0 * a.sin());
-                poly(p, &[p0, p1], 3.6, top, bottom, band);
-            }
-        }
-        Tb::Scheduler => {
-            p.circle_stroke(c, 10.5, Stroke::new(w, ink(c.y - 8.0)));
-            poly(p, &[Pos2::new(c.x, c.y - 5.5), Pos2::new(c.x, c.y + 0.5)], w, top, bottom, band);
-            poly(p, &[Pos2::new(c.x, c.y + 0.5), Pos2::new(c.x + 4.5, c.y + 3.0)], w, top, bottom, band);
-            tick(p, Pos2::new(c.x + 7.0, c.y + 10.0), 8.0, 2.0, Color32::from_rgb(0x2e, 0x9d, 0x52));
-        }
-        Tb::StartQueue => {
-            let back = Rect::from_min_max(Pos2::new(c.x - 9.0, c.y - 11.0), Pos2::new(c.x + 6.0, c.y + 2.0));
-            p.rect_stroke(back, CornerRadius::same(2), Stroke::new(1.8, ink(c.y - 10.0)), StrokeKind::Middle);
-            let front = Rect::from_min_max(Pos2::new(c.x - 4.0, c.y - 4.0), Pos2::new(c.x + 11.0, c.y + 11.0));
-            p.rect_stroke(front, CornerRadius::same(2), Stroke::new(w, ink(c.y + 6.0)), StrokeKind::Middle);
-            poly(p, &[Pos2::new(c.x + 3.5, c.y - 1.0), Pos2::new(c.x + 3.5, c.y + 6.0)], w, top, bottom, band);
-            poly(
-                p,
-                &[
-                    Pos2::new(c.x + 0.5, c.y + 3.0),
-                    Pos2::new(c.x + 3.5, c.y + 6.5),
-                    Pos2::new(c.x + 6.5, c.y + 3.0),
-                ],
-                w,
-                top,
-                bottom,
-                band,
-            );
-        }
-        Tb::StopQueue => {
-            let back = Rect::from_min_max(Pos2::new(c.x - 9.0, c.y - 11.0), Pos2::new(c.x + 6.0, c.y + 2.0));
-            p.rect_stroke(back, CornerRadius::same(2), Stroke::new(1.8, ink(c.y - 10.0)), StrokeKind::Middle);
-            let front = Rect::from_min_max(Pos2::new(c.x - 4.0, c.y - 4.0), Pos2::new(c.x + 11.0, c.y + 11.0));
-            p.rect_stroke(front, CornerRadius::same(2), Stroke::new(w, ink(c.y + 6.0)), StrokeKind::Middle);
-            p.rect_filled(
-                Rect::from_center_size(Pos2::new(c.x + 3.5, c.y + 3.5), Vec2::splat(6.0)),
-                CornerRadius::same(1),
-                ink(c.y + 4.0),
-            );
-        }
-    }
+    let color = if enabled { ink } else { Color32::from_rgb(0xa8, 0xa8, 0xa8) };
+    msym::draw(p, rect.shrink(6.0), name, color);
 }
 
 /// A drop-down arrow (the split buttons' other half).
 pub fn split_arrow(p: &Painter, rect: Rect, color: Color32) {
-    triangle(p, rect.center(), 7.0, 4.5, color);
+    msym::draw(p, rect.expand(3.0), "arrow_drop_down", color);
 }
 
 /// The column headers' funnel.
 pub fn funnel(p: &Painter, rect: Rect, color: Color32) {
-    let (w, h) = (9.0, 9.0);
-    let x = rect.right() - w - 5.0;
-    let y = rect.center().y - h * 0.5;
-    let pts = vec![
-        Pos2::new(x, y),
-        Pos2::new(x + w, y),
-        Pos2::new(x + w * 0.62, y + h * 0.42),
-        Pos2::new(x + w * 0.62, y + h * 0.92),
-        Pos2::new(x + w * 0.38, y + h),
-        Pos2::new(x + w * 0.38, y + h * 0.42),
-    ];
-    p.add(Shape::convex_polygon(pts, color, Stroke::NONE));
+    let r = Rect::from_center_size(Pos2::new(rect.right() - 12.0, rect.center().y), Vec2::splat(13.0));
+    msym::draw(p, r, "filter_alt", color);
 }
 
 /// The source chip: "Web" (green) or "TOR" (purple).
@@ -329,33 +153,10 @@ pub fn file_icon(p: &Painter, at: Pos2, file_name: &str) {
         "CSV" | "TXT" | "DOC" | "XLS" => Color32::from_rgb(0x4a, 0x90, 0xd9),
         _ => Color32::from_rgb(0x8a, 0x8a, 0x8a),
     };
-    let page = Rect::from_min_size(Pos2::new(at.x, at.y), Vec2::new(13.0, 16.0));
-    p.rect_filled(page, CornerRadius::same(1), Color32::from_rgb(0xff, 0xff, 0xff));
-    p.rect_stroke(page, CornerRadius::same(1), Stroke::new(1.0, Color32::from_rgb(0x8a, 0x8a, 0x8a)), StrokeKind::Middle);
-    // folded corner
-    p.add(Shape::convex_polygon(
-        vec![
-            Pos2::new(page.right() - 4.0, page.top()),
-            Pos2::new(page.right(), page.top() + 4.0),
-            Pos2::new(page.right() - 4.0, page.top() + 4.0),
-        ],
-        Color32::from_rgb(0xd8, 0xd8, 0xd8),
-        Stroke::NONE,
-    ));
-    // the extension's tag
-    let band = Rect::from_min_size(Pos2::new(page.left() - 1.0, page.bottom() - 6.0), Vec2::new(11.0, 6.0));
-    p.rect_filled(band, CornerRadius::same(1), color);
-    let short: String = tag.chars().take(3).collect();
-    p.text(
-        band.center(),
-        Align2::CENTER_CENTER,
-        short,
-        FontId::proportional(4.6),
-        Color32::from_rgb(0xff, 0xff, 0xff),
-    );
+    msym::draw(p, Rect::from_min_size(at, Vec2::new(15.0, 16.0)), "draft", color);
 }
 
-/// The tree's 16 px icons.
+/// The tree's icons.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum TreeIcon {
     Folder,
@@ -365,34 +166,7 @@ pub enum TreeIcon {
     Cat(CatIcon),
 }
 
-fn folder(p: &Painter, at: Pos2, badge: Option<Color32>) {
-    let body = Rect::from_min_size(Pos2::new(at.x, at.y + 3.0), Vec2::new(16.0, 12.0));
-    let tab = Rect::from_min_size(Pos2::new(at.x, at.y + 1.0), Vec2::new(7.0, 4.0));
-    p.rect_filled(tab, CornerRadius::same(1), Color32::from_rgb(0xf3, 0xc2, 0x53));
-    p.rect_filled(body, CornerRadius::same(1), Color32::from_rgb(0xf7, 0xcf, 0x5e));
-    p.rect_stroke(body, CornerRadius::same(1), Stroke::new(1.0, Color32::from_rgb(0xd2, 0x9e, 0x2c)), StrokeKind::Middle);
-    p.line_segment(
-        [Pos2::new(body.left() + 1.0, body.top() + 3.0), Pos2::new(body.right() - 1.0, body.top() + 3.0)],
-        Stroke::new(1.0, Color32::from_rgb(0xff, 0xe9, 0xa8)),
-    );
-    if let Some(c) = badge {
-        let b = Rect::from_min_size(Pos2::new(at.x + 8.0, at.y + 6.0), Vec2::splat(8.0));
-        p.circle_filled(b.center(), 4.0, c);
-        p.circle_stroke(b.center(), 4.0, Stroke::new(1.0, Color32::from_rgb(0xff, 0xff, 0xff)));
-    }
-}
-
-pub fn tree(p: &Painter, at: Pos2, which: TreeIcon) {
-    match which {
-        TreeIcon::Folder => folder(p, at, None),
-        TreeIcon::FolderIn => folder(p, at, Some(Color32::from_rgb(0x2e, 0x9d, 0x52))),
-        TreeIcon::FolderDone => folder(p, at, Some(Color32::from_rgb(0x1f, 0x7a, 0x3b))),
-        TreeIcon::FolderQueue => folder(p, at, Some(Color32::from_rgb(0x2f, 0x6f, 0xd0))),
-        TreeIcon::Cat(k) => category(p, at, k),
-    }
-}
-
-/// A's built-in categories, as small system-style icons.
+/// A's built-in categories.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum CatIcon {
     Archive,
@@ -419,102 +193,27 @@ impl CatIcon {
     }
 }
 
-fn category(p: &Painter, at: Pos2, which: CatIcon) {
-    let r = Rect::from_min_size(at, Vec2::splat(16.0));
-    let page = Rect::from_min_size(Pos2::new(at.x + 2.0, at.y + 1.0), Vec2::new(12.0, 14.0));
-    let border = Color32::from_rgb(0x8a, 0x8a, 0x8a);
+pub fn tree(p: &Painter, at: Pos2, which: TreeIcon) {
+    let (name, color) = match which {
+        TreeIcon::Folder => ("folder", Color32::from_rgb(0xd8, 0xb0, 0x4a)),
+        TreeIcon::FolderIn => ("folder_open", Color32::from_rgb(0x2e, 0x9d, 0x52)),
+        TreeIcon::FolderDone => ("folder_check", Color32::from_rgb(0x1f, 0x7a, 0x3b)),
+        TreeIcon::FolderQueue => ("folder_copy", Color32::from_rgb(0x2f, 0x6f, 0xd0)),
+        TreeIcon::Cat(k) => cat_icon(k),
+    };
+    msym::draw(p, Rect::from_min_size(at, Vec2::splat(17.0)), name, color);
+}
+
+/// A's built-in categories, as the Material glyph that stands for each.
+fn cat_icon(which: CatIcon) -> (&'static str, Color32) {
     match which {
-        CatIcon::Archive => {
-            // archive
-            p.rect_filled(page, CornerRadius::same(1), Color32::from_rgb(0xff, 0xff, 0xff));
-            p.rect_stroke(page, CornerRadius::same(1), Stroke::new(1.0, border), StrokeKind::Middle);
-            let band = Rect::from_min_size(Pos2::new(page.left(), page.top() + 3.0), Vec2::new(page.width(), 3.0));
-            p.rect_filled(band, CornerRadius::ZERO, Color32::from_rgb(0x9a, 0xa4, 0xb0));
-            for k in 0..4 {
-                let y = page.top() + 7.5 + k as f32 * 1.6;
-                p.line_segment(
-                    [Pos2::new(page.center().x - 1.5, y), Pos2::new(page.center().x + 1.5, y)],
-                    Stroke::new(1.0, Color32::from_rgb(0x6d, 0x6d, 0x6d)),
-                );
-            }
-        }
-        CatIcon::Doc => {
-            // document
-            p.rect_filled(page, CornerRadius::same(1), Color32::from_rgb(0xff, 0xff, 0xff));
-            p.rect_stroke(page, CornerRadius::same(1), Stroke::new(1.0, border), StrokeKind::Middle);
-            for k in 0..3 {
-                let y = page.top() + 4.0 + k as f32 * 3.0;
-                p.line_segment(
-                    [Pos2::new(page.left() + 2.0, y), Pos2::new(page.right() - 2.0, y)],
-                    Stroke::new(1.0, Color32::from_rgb(0xa8, 0xb4, 0xc0)),
-                );
-            }
-        }
-        CatIcon::Disc => {
-            // disc
-            p.circle_filled(r.center(), 7.0, Color32::from_rgb(0xd0, 0xd0, 0xd8));
-            p.circle_stroke(r.center(), 7.0, Stroke::new(1.0, Color32::from_rgb(0x7a, 0x7a, 0x86)));
-            p.circle_stroke(r.center(), 3.6, Stroke::new(1.0, Color32::from_rgb(0x9a, 0x9a, 0xa6)));
-            p.circle_filled(r.center(), 1.4, Color32::from_rgb(0x60, 0x60, 0x6a));
-        }
-        CatIcon::Window => {
-            // program window
-            p.rect_filled(page, CornerRadius::same(1), Color32::from_rgb(0xf4, 0xf7, 0xfb));
-            p.rect_stroke(page, CornerRadius::same(1), Stroke::new(1.0, Color32::from_rgb(0x5a, 0x7a, 0xa8)), StrokeKind::Middle);
-            let bar = Rect::from_min_size(page.min, Vec2::new(page.width(), 4.0));
-            p.rect_filled(bar, CornerRadius::ZERO, Color32::from_rgb(0x3f, 0x7a, 0xc8));
-            p.circle_filled(Pos2::new(bar.right() - 2.0, bar.center().y), 1.0, Color32::from_rgb(0xff, 0xff, 0xff));
-        }
-        CatIcon::Film => {
-            // film
-            p.rect_filled(page, CornerRadius::same(1), Color32::from_rgb(0x2a, 0x2a, 0x34));
-            p.rect_stroke(page, CornerRadius::same(1), Stroke::new(1.0, Color32::from_rgb(0x1a, 0x1a, 0x22)), StrokeKind::Middle);
-            for k in 0..3 {
-                let y = page.top() + 3.0 + k as f32 * 4.0;
-                p.rect_filled(
-                    Rect::from_min_size(Pos2::new(page.left() + 3.0, y), Vec2::new(6.0, 2.0)),
-                    CornerRadius::ZERO,
-                    Color32::from_rgb(0x6f, 0xc0, 0x6a),
-                );
-                p.rect_filled(
-                    Rect::from_min_size(Pos2::new(page.left() + 1.0, y), Vec2::new(1.4, 2.0)),
-                    CornerRadius::ZERO,
-                    Color32::from_rgb(0xe8, 0xe8, 0xe8),
-                );
-            }
-        }
-        CatIcon::Photo => {
-            // a photo: a page with a little landscape
-            p.rect_filled(page, CornerRadius::same(1), Color32::from_rgb(0xff, 0xff, 0xff));
-            p.rect_stroke(page, CornerRadius::same(1), Stroke::new(1.0, border), StrokeKind::Middle);
-            let sky = Rect::from_min_max(
-                Pos2::new(page.left() + 2.0, page.top() + 2.0),
-                Pos2::new(page.right() - 2.0, page.bottom() - 3.0),
-            );
-            p.rect_filled(sky, CornerRadius::ZERO, Color32::from_rgb(0x9d, 0xc8, 0xf0));
-            p.circle_filled(Pos2::new(sky.right() - 3.0, sky.top() + 2.5), 1.2, Color32::from_rgb(0xf7, 0xd0, 0x5e));
-            p.add(Shape::convex_polygon(
-                vec![
-                    Pos2::new(sky.left(), sky.bottom()),
-                    Pos2::new(sky.left() + 4.0, sky.bottom() - 4.0),
-                    Pos2::new(sky.left() + 8.0, sky.bottom()),
-                ],
-                Color32::from_rgb(0x4f, 0x9e, 0x52),
-                Stroke::NONE,
-            ));
-        }
-        CatIcon::Magnet => {
-            // a magnet
-            let c = r.center();
-            arc(p, Pos2::new(c.x, c.y + 1.0), 5.0, std::f32::consts::PI, std::f32::consts::TAU, 3.0,
-                Color32::from_rgb(0x9d, 0x8b, 0xf2), Color32::from_rgb(0x5b, 0x45, 0xb8), (r.top(), r.bottom()));
-            for dx in [-5.0, 5.0] {
-                p.line_segment(
-                    [Pos2::new(c.x + dx, c.y + 1.0), Pos2::new(c.x + dx, c.y + 6.0)],
-                    Stroke::new(3.0, Color32::from_rgb(0x6f, 0x59, 0xc8)),
-                );
-            }
-        }
+        CatIcon::Archive => ("folder_zip", Color32::from_rgb(0x8a, 0x94, 0xa0)),
+        CatIcon::Doc => ("description", Color32::from_rgb(0x4a, 0x90, 0xd9)),
+        CatIcon::Disc => ("album", Color32::from_rgb(0x8a, 0x8a, 0x96)),
+        CatIcon::Window => ("apps", Color32::from_rgb(0x3f, 0x7a, 0xc8)),
+        CatIcon::Film => ("movie", Color32::from_rgb(0x3a, 0x3a, 0x44)),
+        CatIcon::Photo => ("image", Color32::from_rgb(0x2e, 0x9d, 0x52)),
+        CatIcon::Magnet => ("link", Color32::from_rgb(0x5b, 0x45, 0xb8)),
     }
 }
 
@@ -522,21 +221,125 @@ fn category(p: &Painter, at: Pos2, which: CatIcon) {
 pub fn expander(p: &Painter, rect: Rect, open: bool, pal: &Palette) {
     p.rect_filled(rect, CornerRadius::ZERO, Color32::from_rgb(0xff, 0xff, 0xff));
     p.rect_stroke(rect, CornerRadius::ZERO, Stroke::new(1.0, Color32::from_rgb(0x8a, 0x8a, 0x8a)), StrokeKind::Middle);
-    let c = rect.center();
-    p.line_segment(
-        [Pos2::new(c.x - 2.0, c.y), Pos2::new(c.x + 2.0, c.y)],
-        Stroke::new(1.0, pal.text),
-    );
-    if !open {
-        p.line_segment(
-            [Pos2::new(c.x, c.y - 2.0), Pos2::new(c.x, c.y + 2.0)],
-            Stroke::new(1.0, pal.text),
-        );
-    }
+    msym::draw(p, rect, if open { "remove" } else { "add" }, pal.text);
 }
 
 /// A close cross (the categories panel's, the caption's).
 pub fn cross(p: &Painter, c: Pos2, s: f32, w: f32, color: Color32) {
-    p.line_segment([Pos2::new(c.x - s, c.y - s), Pos2::new(c.x + s, c.y + s)], Stroke::new(w, color));
-    p.line_segment([Pos2::new(c.x - s, c.y + s), Pos2::new(c.x + s, c.y - s)], Stroke::new(w, color));
+    let _ = w;
+    msym::draw(p, Rect::from_center_size(c, Vec2::splat(s * 3.2)), "close", color);
+}
+
+/// Material Symbols, the one icon font the whole program draws with. The font
+/// is Google's Material Symbols Outlined (Apache-2.0), cut down to the icons
+/// this program uses.
+pub mod msym {
+    use super::*;
+
+    pub const FONT: &[u8] = include_bytes!("../assets/MaterialSymbolsOutlined.ttf");
+
+    /// The icons in the cut-down font, by name.
+    const ICONS: &[(&str, char)] = &[
+        ("add_link", '\u{e178}'),
+        ("cloud_download", '\u{e2c0}'),
+        ("play_arrow", '\u{e037}'),
+        ("stop", '\u{e047}'),
+        ("stop_circle", '\u{ef71}'),
+        ("delete", '\u{e92e}'),
+        ("delete_sweep", '\u{e16c}'),
+        ("settings", '\u{e8b8}'),
+        ("schedule", '\u{efd6}'),
+        ("play_circle", '\u{e1c4}'),
+        ("pause_circle", '\u{e1a2}'),
+        ("folder", '\u{e2c7}'),
+        ("folder_open", '\u{e2c8}'),
+        ("folder_check", '\u{f3d7}'),
+        ("folder_copy", '\u{ebbd}'),
+        ("folder_zip", '\u{eb2c}'),
+        ("description", '\u{e873}'),
+        ("album", '\u{e019}'),
+        ("apps", '\u{e5c3}'),
+        ("movie", '\u{e404}'),
+        ("image", '\u{e3f4}'),
+        ("link", '\u{e250}'),
+        ("close", '\u{e5cd}'),
+        ("expand_more", '\u{e5cf}'),
+        ("chevron_right", '\u{e5cc}'),
+        ("arrow_drop_down", '\u{e5c5}'),
+        ("arrow_drop_up", '\u{e5c7}'),
+        ("filter_alt", '\u{ef4f}'),
+        ("draft", '\u{e66d}'),
+        ("language", '\u{ea07}'),
+        ("calendar_month", '\u{ebcc}'),
+        ("inventory_2", '\u{e1a1}'),
+        ("volume_up", '\u{e050}'),
+        ("volume_off", '\u{e04f}'),
+        ("key", '\u{e73c}'),
+        ("shield", '\u{e9e0}'),
+        ("hub", '\u{e9f4}'),
+        ("smartphone", '\u{e7ba}'),
+        ("insert_drive_file", '\u{e66d}'),
+        ("add", '\u{e145}'),
+        ("remove", '\u{e15b}'),
+        ("refresh", '\u{e5d5}'),
+        ("search", '\u{ef7a}'),
+        ("save", '\u{e161}'),
+        ("upload", '\u{f09b}'),
+        ("download", '\u{f090}'),
+        ("edit", '\u{f097}'),
+        ("info", '\u{e88e}'),
+        ("warning", '\u{f083}'),
+        ("check_circle", '\u{f0be}'),
+        ("error", '\u{f8b6}'),
+        ("sort", '\u{e164}'),
+        ("arrow_upward", '\u{e5d8}'),
+        ("arrow_downward", '\u{e5db}'),
+        ("bookmark", '\u{e8e7}'),
+        ("timer", '\u{e425}'),
+        ("cloud", '\u{f15c}'),
+        ("sync", '\u{e627}'),
+        ("pause", '\u{e034}'),
+        ("task_alt", '\u{e2e6}'),
+        ("check_circle_outline", '\u{f0be}'),
+        ("link_off", '\u{e16f}'),
+        ("history", '\u{e8b3}'),
+        ("queue", '\u{e03c}'),
+        ("playlist_play", '\u{e05f}'),
+        ("playlist_remove", '\u{eb80}'),
+        ("file_copy", '\u{e173}'),
+        ("content_cut", '\u{e14e}'),
+        ("folder_special", '\u{e617}'),
+        ("folder_shared", '\u{e2c9}'),
+        ("note", '\u{e66d}'),
+        ("print", '\u{e8ad}'),
+        ("share", '\u{e80d}'),
+        ("visibility", '\u{e8f4}'),
+        ("visibility_off", '\u{e8f5}'),
+        ("lock", '\u{e899}'),
+        ("open_in_new", '\u{e89e}'),
+        ("speed", '\u{e9e4}'),
+        ("download_done", '\u{f091}'),
+        ("download_for_offline", '\u{f000}'),
+        ("cloud_download", '\u{e2c0}'),
+        ("restart_alt", '\u{f053}'),
+        ("pending", '\u{ef64}'),
+        ("cancel", '\u{e888}'),
+    ];
+
+    /// The codepoint for an icon name, if the font has it.
+    pub fn code(name: &str) -> Option<char> {
+        ICONS.iter().find(|(n, _)| *n == name).map(|(_, c)| *c)
+    }
+
+    /// Draws one icon, sized to `rect` and centred in it.
+    pub fn draw(p: &Painter, rect: Rect, name: &str, color: Color32) {
+        let Some(ch) = code(name) else { return };
+        let ctx = p.ctx();
+        let size = (rect.height() * 1.34).max(8.0);
+        let g = ctx.fonts_mut(|f| {
+            f.layout_no_wrap(ch.to_string(), FontId::new(size, FontFamily::Name("material".into())), color)
+        });
+        let pos = Pos2::new(rect.center().x - g.size().x * 0.5, rect.center().y - g.size().y * 0.5);
+        p.galley(pos, g, color);
+    }
 }

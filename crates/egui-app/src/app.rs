@@ -1979,6 +1979,14 @@ fn install_fonts(ctx: &egui::Context) {
         fam.push("Ubuntu-Light".into());
     }
     fonts.families.insert(FontFamily::Name("bold".into()), fam);
+    // The one icon font: Material Symbols, carried inside the program so every
+    // glyph looks the same on any machine.
+    fonts
+        .font_data
+        .insert("material".into(), Arc::new(egui::FontData::from_static(icons::msym::FONT)));
+    fonts
+        .families
+        .insert(FontFamily::Name("material".into()), vec!["material".into()]);
     ctx.set_fonts(fonts);
 }
 
