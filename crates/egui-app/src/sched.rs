@@ -415,7 +415,7 @@ fn check(p: &Painter, r: Rect, on: bool, enabled: bool, pal: &Palette) {
     }
 }
 
-fn radio(p: &Painter, r: Rect, on: bool, enabled: bool, pal: &Palette) {
+pub(crate) fn radio(p: &Painter, r: Rect, on: bool, enabled: bool, pal: &Palette) {
     let c = r.center();
     let r0 = r.width() * 0.5;
     p.circle_filled(c, r0, pal.field);

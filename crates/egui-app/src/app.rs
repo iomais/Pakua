@@ -961,6 +961,28 @@ impl Skin {
                         }
                         crate::options::Act::CategoryClose => st.combo_open = None,
                         crate::options::Act::Info(msg) => Skin::info_box("Pakua Download - Options", msg),
+                        crate::options::Act::RegRadio(i) => st.reg_system = i == 0,
+                        crate::options::Act::ArchCheck(i) => {
+                            if let Some(v) = st.arch.get_mut(i) {
+                                *v = !*v;
+                            }
+                        }
+                        crate::options::Act::ComboOpen(id) => {
+                            st.combo_open = if st.combo_open == Some(id) { None } else { Some(id) }
+                        }
+                        crate::options::Act::ComboPick(id, i) => {
+                            match id {
+                                1..=3 => {
+                                    if let Some(v) = st.reg.get_mut(id - 1) {
+                                        *v = i;
+                                    }
+                                }
+                                4 => st.arch_combo = i.min(crate::options::ARCHIVE_DEST.len() - 1),
+                                _ => {}
+                            }
+                            st.combo_open = None;
+                        }
+                        crate::options::Act::ComboClose => st.combo_open = None,
                         crate::options::Act::Ok => {
                             save = true;
                             close = true;

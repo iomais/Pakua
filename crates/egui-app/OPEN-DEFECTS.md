@@ -60,11 +60,13 @@ file; a release only happens when the user says so.
 
 Built to B's screenshots, in B's page frame (round glyph left, bold title
 right-aligned, rule under it): General "Browser/System Integration", Downloads
-"Default download settings", Save to "Categories, file types, folders".
-Check boxes, the category combo and every page's OK/Help answer.
+"Default download settings", Save to "Categories, file types, folders",
+Regional "Dates and times" (its radios, three combos and the example line) and
+Archives "Archives and Link grabber" (its four check boxes and the destination
+combo). Check boxes, every combo and every page's OK/Help answer.
 
-Waiting on his pick for the rest: Proxy / Socks, Sites Logins, Accounts,
-Sounds, Regional, Archives, Connection, Remote.
+Still to build: Proxy / Socks, Sites Logins, Accounts, Sounds, Connection,
+Remote.
 
 Where A has nothing behind a control, the page says so instead of pretending:
 New/Edit category, Browse for the download folder, the Keys…/Edit… rows and

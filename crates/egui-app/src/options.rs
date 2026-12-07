@@ -33,6 +33,8 @@ pub const TABS: [&str; 12] = [
 pub const DOWNLOADS: usize = 9;
 pub const GENERAL: usize = 6;
 pub const SAVE_TO: usize = 8;
+pub const REGIONAL: usize = 4;
+pub const ARCHIVES: usize = 5;
 
 /// What the dialog keeps while it is open: the page, the boxes, the combo.
 #[derive(Clone)]
@@ -53,6 +55,12 @@ pub struct State {
     pub dir: String,
     pub temp_dir: String,
     pub save_checks: [bool; 2],
+    /// Regional: the system's own formats, or the three choices
+    pub reg_system: bool,
+    pub reg: [usize; 3],
+    /// Archives: its four check boxes and its one combo
+    pub arch: [bool; 4],
+    pub arch_combo: usize,
     /// which combo on the page has its list open, if any
     pub combo_open: Option<usize>,
 }
@@ -73,6 +81,10 @@ impl Default for State {
             dir: String::new(),
             temp_dir: String::new(),
             save_checks: [true, false],
+            reg_system: true,
+            reg: [0, 0, 0],
+            arch: [false, false, true, true],
+            arch_combo: 0,
             combo_open: None,
         }
     }
@@ -88,6 +100,17 @@ pub const DUPS: [&str; 4] = [
     "Automatically rename the new file",
     "Overwrite the existing file",
     "Do not download the file",
+];
+
+/// B's Regional choices, in B's order.
+pub const DATE_ORDERS: [&str; 3] = ["Month, day, year", "Day, month, year", "Year, month, day"];
+pub const CLOCKS: [&str; 2] = ["12-hour (9:41 PM)", "24-hour (21:41)"];
+pub const WEEK_START: [&str; 7] = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+/// B's "What an archive holds goes" choices.
+pub const ARCHIVE_DEST: [&str; 3] = [
+    "Into a folder named after it, when it holds several things",
+    "Into the folder the download was saved in",
+    "Into a folder of my choosing",
 ];
 
 /// The browsers B lists, in B's order.
@@ -128,8 +151,35 @@ pub const CATEGORIES: [&str; 6] = ["Compressed", "Documents", "Music", "Programs
 
 /// The page's head: a round glyph on the left, the title right-aligned in
 /// bold, and the rule under it that every B page carries.
-fn head(ctx: &egui::Context, p: &Painter, page: &Rect, pal: &Palette, met: &Metrics, title: &str, globe: bool) -> f32 {
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Glyph {
+    Globe,
+    Folder,
+    Calendar,
+    Box,
+}
+
+fn head(ctx: &egui::Context, p: &Painter, page: &Rect, pal: &Palette, met: &Metrics, title: &str, glyph: Glyph) -> f32 {
     let c = Pos2::new(page.left() + 34.0, page.top() + 32.0);
+    match glyph {
+        Glyph::Calendar => {
+            let r = Rect::from_center_size(c, Vec2::new(22.0, 20.0));
+            p.rect_stroke(r, CornerRadius::same(2), Stroke::new(1.6, pal.accent), StrokeKind::Inside);
+            p.line_segment([Pos2::new(r.left(), r.top() + 6.0), Pos2::new(r.right(), r.top() + 6.0)], Stroke::new(1.4, pal.accent));
+            p.line_segment([Pos2::new(r.left() + 5.0, r.top() - 2.0), Pos2::new(r.left() + 5.0, r.top() + 3.0)], Stroke::new(1.6, pal.accent));
+            p.line_segment([Pos2::new(r.right() - 5.0, r.top() - 2.0), Pos2::new(r.right() - 5.0, r.top() + 3.0)], Stroke::new(1.6, pal.accent));
+            p.line_segment([Pos2::new(r.left() + 5.0, r.top() + 12.0), Pos2::new(r.left() + 9.0, r.top() + 12.0)], Stroke::new(1.4, pal.accent));
+            p.line_segment([Pos2::new(r.left() + 12.0, r.top() + 12.0), Pos2::new(r.right() - 5.0, r.top() + 12.0)], Stroke::new(1.4, pal.accent));
+        }
+        Glyph::Box => {
+            let r = Rect::from_center_size(c, Vec2::new(20.0, 20.0));
+            p.rect_stroke(r, CornerRadius::same(2), Stroke::new(1.6, pal.accent), StrokeKind::Inside);
+            p.line_segment([Pos2::new(r.left(), r.top() + 7.0), Pos2::new(r.right(), r.top() + 7.0)], Stroke::new(1.4, pal.accent));
+            p.line_segment([Pos2::new(r.center().x, r.top() + 7.0), Pos2::new(r.center().x, r.bottom())], Stroke::new(1.4, pal.accent));
+        }
+        Glyph::Globe | Glyph::Folder => {}
+    }
+    let globe = glyph == Glyph::Globe;
     if globe {
         p.circle_stroke(c, 11.0, Stroke::new(1.6, pal.accent));
         p.line_segment([Pos2::new(c.x - 11.0, c.y), Pos2::new(c.x + 11.0, c.y)], Stroke::new(1.4, pal.accent));
@@ -142,7 +192,7 @@ fn head(ctx: &egui::Context, p: &Painter, page: &Rect, pal: &Palette, met: &Metr
             }
             prev = Some(pt);
         }
-    } else {
+    } else if glyph == Glyph::Folder {
         // a folder
         let body = Rect::from_min_size(Pos2::new(c.x - 11.0, c.y - 6.0), Vec2::new(22.0, 15.0));
         p.rect_filled(Rect::from_min_size(Pos2::new(c.x - 11.0, c.y - 9.0), Vec2::new(9.0, 4.0)), CornerRadius::same(1), pal.accent);
@@ -248,6 +298,12 @@ pub fn paint(
     }
     if st.page == SAVE_TO {
         return page_save_to(ctx, p, &page, pal, met, st, hits);
+    }
+    if st.page == REGIONAL {
+        return page_regional(ctx, p, &page, pal, met, st, hits);
+    }
+    if st.page == ARCHIVES {
+        return page_archives(ctx, p, &page, pal, met, st, hits);
     }
     if st.page != DOWNLOADS {
         // the tab switches, and says plainly what is behind it: a page this
@@ -411,6 +467,14 @@ pub enum Act {
     CategoryClose,
     /// a button that answers with what it would do
     Info(&'static str),
+    /// a radio on the Regional page, by its row
+    RegRadio(usize),
+    /// a check box on the Archives page, by its row
+    ArchCheck(usize),
+    /// a combo by its id, the entry picked, and a press that closes the list
+    ComboOpen(usize),
+    ComboPick(usize, usize),
+    ComboClose,
     Tab(usize),
     Check(usize),
     EditProgress,
@@ -479,7 +543,7 @@ fn page_general(
     st: &State,
     mut hits: Vec<(Rect, Act)>,
 ) -> Vec<(Rect, Act)> {
-    let mut y = head(ctx, p, page, pal, met, "Browser/System Integration", true);
+    let mut y = head(ctx, p, page, pal, met, "Browser/System Integration", Glyph::Globe);
     let bx = page.left() + 22.0;
     let row_w = page.width() - 44.0;
     for (i, (label, _on, enabled)) in GEN_CHECKS.iter().enumerate() {
@@ -549,7 +613,7 @@ fn page_save_to(
     st: &State,
     mut hits: Vec<(Rect, Act)>,
 ) -> Vec<(Rect, Act)> {
-    let mut y = head(ctx, p, page, pal, met, "Categories, file types, folders", false);
+    let mut y = head(ctx, p, page, pal, met, "Categories, file types, folders", Glyph::Folder);
     let bx = page.left() + 22.0;
     let inner = page.right() - 22.0;
     let cat = CATEGORIES[st.category.min(CATEGORIES.len() - 1)];
@@ -676,4 +740,180 @@ fn wrap(ctx: &egui::Context, text: &str, met: &Metrics, max_w: f32) -> Vec<Strin
         out.push(line);
     }
     out
+}
+
+/// A combo box that opens a list: the field, and the list when `open` is this
+/// combo's id. The pick and the close come back as actions.
+#[allow(clippy::too_many_arguments)]
+fn dropdown(
+    ctx: &egui::Context,
+    p: &Painter,
+    pal: &Palette,
+    met: &Metrics,
+    hits: &mut Vec<(Rect, Act)>,
+    page: &Rect,
+    rect: Rect,
+    items: &[&str],
+    sel: usize,
+    id: usize,
+    open: Option<usize>,
+    enabled: bool,
+) {
+    field_like(p, rect, pal);
+    let label = items.get(sel).copied().unwrap_or("");
+    text_at(ctx, p, Pos2::new(rect.left() + 6.0, rect.center().y - 7.0), label, met.font_ui, if enabled { pal.text } else { pal.text_disabled }, false);
+    crate::icons::split_arrow(p, Rect::from_min_size(Pos2::new(rect.right() - 18.0, rect.center().y - 6.0), Vec2::new(12.0, 12.0)), pal.toolbar_arrow);
+    hits.push((rect, Act::ComboOpen(id)));
+    if open == Some(id) {
+        let eh = 18.0;
+        let h = eh * items.len() as f32 + 2.0;
+        let top = if rect.bottom() + h <= page.bottom() - 8.0 { rect.bottom() } else { (rect.top() - h).max(page.top() + 4.0) };
+        let list = Rect::from_min_size(Pos2::new(rect.left(), top), Vec2::new(rect.width(), h));
+        p.rect_filled(list, CornerRadius::ZERO, pal.menu);
+        p.rect_stroke(list, CornerRadius::ZERO, Stroke::new(1.0, pal.menu_border), StrokeKind::Inside);
+        for (i, name) in items.iter().enumerate() {
+            let row = Rect::from_min_size(Pos2::new(list.left() + 1.0, list.top() + 1.0 + eh * i as f32), Vec2::new(list.width() - 2.0, eh));
+            if i == sel {
+                p.rect_filled(row, CornerRadius::ZERO, pal.menu_hot);
+            }
+            text_at(ctx, p, Pos2::new(row.left() + 6.0, row.center().y - 7.0), name, met.font_ui, pal.text, false);
+            hits.push((row, Act::ComboPick(id, i)));
+        }
+        hits.insert(0, (*page, Act::ComboClose));
+    }
+}
+
+/// The example line Regional writes from the three choices.
+fn regional_example(order: usize, clock: usize) -> String {
+    let date = match order {
+        1 => "07/12/2026",
+        2 => "2026-12-07",
+        _ => "12/07/2026",
+    };
+    let time = if clock == 1 { "20:13:38" } else { "8:13:38 PM" };
+    format!("{date} {time}")
+}
+
+/// B's Regional page: "Dates and times".
+fn page_regional(
+    ctx: &egui::Context,
+    p: &Painter,
+    page: &Rect,
+    pal: &Palette,
+    met: &Metrics,
+    st: &State,
+    mut hits: Vec<(Rect, Act)>,
+) -> Vec<(Rect, Act)> {
+    let y = head(ctx, p, page, pal, met, "Dates and times", Glyph::Calendar);
+    let bx = page.left() + 22.0;
+    let inner = page.right() - 22.0;
+    let grp = Rect::from_min_max(Pos2::new(bx, y), Pos2::new(inner, y + 196.0));
+    p.rect_stroke(grp, CornerRadius::ZERO, Stroke::new(1.0, Color32::from_rgb(0xd0, 0xd0, 0xd0)), StrokeKind::Inside);
+    let gl = galley(ctx, "Write dates and times", met.font_ui, false);
+    p.rect_filled(Rect::from_min_size(Pos2::new(grp.left() + 6.0, grp.top() - 7.0), Vec2::new(gl.size().x + 4.0, 13.0)), CornerRadius::ZERO, Color32::WHITE);
+    text_at(ctx, p, Pos2::new(grp.left() + 8.0, grp.top() - 8.0), "Write dates and times", met.font_ui, pal.text, false);
+
+    let mut ry = grp.top() + 10.0;
+    for (i, label) in ["As the system's region writes them", "My own way:"].iter().enumerate() {
+        let on = (i == 0) == st.reg_system;
+        crate::sched::radio(p, Rect::from_min_size(Pos2::new(grp.left() + 10.0, ry + 1.0), Vec2::splat(13.0)), on, true, pal);
+        text_at(ctx, p, Pos2::new(grp.left() + 30.0, ry), label, met.font_ui, pal.text, false);
+        hits.push((Rect::from_min_size(Pos2::new(grp.left() + 8.0, ry - 2.0), Vec2::new(grp.width() - 16.0, 18.0)), Act::RegRadio(i)));
+        ry += 22.0;
+    }
+
+    ry += 6.0;
+    let rows: [(&str, usize, usize); 3] = [("Date order:", 1, DATE_ORDERS.len()), ("Clock:", 2, CLOCKS.len()), ("First day of the week:", 3, WEEK_START.len())];
+    for (label, id, _n) in rows.iter() {
+        let lg = galley(ctx, label, met.font_ui, false);
+        text_at(ctx, p, Pos2::new(grp.right() - 20.0 - 190.0 - lg.size().x, ry + 3.0), label, met.font_ui, pal.text, false);
+        let rect = Rect::from_min_size(Pos2::new(grp.right() - 20.0 - 190.0, ry), Vec2::new(190.0, 21.0));
+        let items: &[&str] = match id {
+            1 => &DATE_ORDERS,
+            2 => &CLOCKS,
+            _ => &WEEK_START,
+        };
+        let sel = st.reg[id - 1];
+        dropdown(ctx, p, pal, met, &mut hits, page, rect, items, sel, *id, st.combo_open, true);
+        ry += 24.0;
+    }
+
+    ry += 10.0;
+    let ex = regional_example(st.reg[0], st.reg[1]);
+    let label = "Example:";
+    let lg = galley(ctx, label, met.font_ui_bold, true);
+    text_at(ctx, p, Pos2::new(grp.left() + 30.0, ry), label, met.font_ui_bold, pal.text, true);
+    text_at(ctx, p, Pos2::new(grp.left() + 30.0 + lg.size().x + 10.0, ry), &ex, met.font_ui, pal.text, false);
+    ry += 22.0;
+    text_at(ctx, p, Pos2::new(grp.left() + 10.0, ry), "Used by the list of downloads and the Scheduler.", met.font_ui, pal.muted, false);
+
+    bottom_buttons(ctx, p, page, pal, met, &mut hits);
+    hits
+}
+
+/// B's Archives page: "Archives and Link grabber".
+fn page_archives(
+    ctx: &egui::Context,
+    p: &Painter,
+    page: &Rect,
+    pal: &Palette,
+    met: &Metrics,
+    st: &State,
+    mut hits: Vec<(Rect, Act)>,
+) -> Vec<(Rect, Act)> {
+    let y = head(ctx, p, page, pal, met, "Archives and Link grabber", Glyph::Box);
+    let bx = page.left() + 22.0;
+    let inner = page.right() - 22.0;
+
+    let grp = Rect::from_min_max(Pos2::new(bx, y), Pos2::new(inner, y + 168.0));
+    p.rect_stroke(grp, CornerRadius::ZERO, Stroke::new(1.0, Color32::from_rgb(0xd0, 0xd0, 0xd0)), StrokeKind::Inside);
+    let gl = galley(ctx, "Archives", met.font_ui, false);
+    p.rect_filled(Rect::from_min_size(Pos2::new(grp.left() + 6.0, grp.top() - 7.0), Vec2::new(gl.size().x + 4.0, 13.0)), CornerRadius::ZERO, Color32::WHITE);
+    text_at(ctx, p, Pos2::new(grp.left() + 8.0, grp.top() - 8.0), "Archives", met.font_ui, pal.text, false);
+
+    let labels = [
+        "Extract archives when their download completes",
+        "Then move the archives to the Recycle Bin",
+    ];
+    let mut ry = grp.top() + 10.0;
+    for (i, label) in labels.iter().enumerate() {
+        let boxr = Rect::from_min_size(Pos2::new(grp.left() + 10.0, ry + 1.0), Vec2::splat(13.0));
+        checkbox(p, boxr, st.arch[i], true, pal);
+        text_at(ctx, p, Pos2::new(boxr.right() + 8.0, ry), label, met.font_ui, pal.text, false);
+        hits.push((Rect::from_min_size(Pos2::new(grp.left() + 8.0, ry - 2.0), Vec2::new(grp.width() - 16.0, 18.0)), Act::ArchCheck(i)));
+        ry += 24.0;
+    }
+    ry += 4.0;
+    text_at(ctx, p, Pos2::new(grp.left() + 10.0, ry), "What an archive holds goes:", met.font_ui, pal.text, false);
+    ry += 18.0;
+    let combo = Rect::from_min_size(Pos2::new(grp.left() + 10.0, ry), Vec2::new(grp.width() - 20.0, 21.0));
+    dropdown(ctx, p, pal, met, &mut hits, page, combo, &ARCHIVE_DEST, st.arch_combo, 4, st.combo_open, true);
+    ry += 30.0;
+    for line in [
+        "ZIP, 7Z, RAR, TAR, GZ and XZ; a split archive (.part1.rar, .7z.001) once",
+        "every volume is in. A file there already is kept: the new one is numbered.",
+    ] {
+        text_at(ctx, p, Pos2::new(grp.left() + 10.0, ry), line, met.font_ui, pal.muted, false);
+        ry += 16.0;
+    }
+
+    let g2 = Rect::from_min_max(Pos2::new(bx, grp.bottom() + 12.0), Pos2::new(inner, grp.bottom() + 12.0 + 96.0));
+    p.rect_stroke(g2, CornerRadius::ZERO, Stroke::new(1.0, Color32::from_rgb(0xd0, 0xd0, 0xd0)), StrokeKind::Inside);
+    let gl2 = galley(ctx, "Link grabber", met.font_ui, false);
+    p.rect_filled(Rect::from_min_size(Pos2::new(g2.left() + 6.0, g2.top() - 7.0), Vec2::new(gl2.size().x + 4.0, 13.0)), CornerRadius::ZERO, Color32::WHITE);
+    text_at(ctx, p, Pos2::new(g2.left() + 8.0, g2.top() - 8.0), "Link grabber", met.font_ui, pal.text, false);
+    let mut ly = g2.top() + 10.0;
+    for (i, label) in ["Look links up when they arrive (name, size, online)", "Hide web pages"].iter().enumerate() {
+        let boxr = Rect::from_min_size(Pos2::new(g2.left() + 10.0, ly + 1.0), Vec2::splat(13.0));
+        checkbox(p, boxr, st.arch[2 + i], true, pal);
+        text_at(ctx, p, Pos2::new(boxr.right() + 8.0, ly), label, met.font_ui, pal.text, false);
+        hits.push((Rect::from_min_size(Pos2::new(g2.left() + 8.0, ly - 2.0), Vec2::new(g2.width() - 16.0, 18.0)), Act::ArchCheck(2 + i)));
+        ly += 22.0;
+    }
+    ly += 4.0;
+    text_at(ctx, p, Pos2::new(g2.left() + 10.0, ly), "Tasks - Link grabber, or the browser's \"Download all links\": a split", met.font_ui, pal.muted, false);
+    text_at(ctx, p, Pos2::new(g2.left() + 10.0, ly + 15.0), "archive's volumes are one package, the other links of a page another.", met.font_ui, pal.muted, false);
+
+    bottom_buttons(ctx, p, page, pal, met, &mut hits);
+    hits
 }
