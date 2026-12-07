@@ -15,6 +15,9 @@ carry an image: it shows the mark only if it becomes a drawn window.
 
 ## The name: Pakua
 
+The GitHub repo is now `iomais/Pakua` (renamed by the user); old
+`pakua-egui-port` URLs redirect.
+
 The program is called Pakua (he approved it). Renamed everywhere a person sees
 it: the caption and the main window title, every dialog title ("Pakua
 Configuration", "Pakua - Options", "Pakua - Scheduler"), the menu item "About
@@ -67,6 +70,21 @@ Still open:
 - The Server column shows a placeholder ("this computer • about 1 ms") instead
   of the real host and its country flag.
 - `screens/*.png` are older than the current look.
+
+## He asked for these on v0.1.11 (not started)
+
+- **Save to must accept a folder that does not exist.** He typed a path whose
+  folder was missing and the program refused it. The engine already creates the
+  folder chain when a download starts (`create_dir_all` on `save_dir`), so the
+  refusal is ours: the Save to page shows A's folder read-only and its Browse
+  button is still an `Act::Info` stub. Needs: an editable path field, no
+  existence check, and the chain created at start.
+- **A save path inside the Add URL box.** He wants to choose the folder per
+  download without opening Options. B's box has no such field, so this is a
+  deliberate departure from B's layout: one extra row ("Save to" + path field +
+  Browse…) and the dialog grows from 560x118 to about 560x150. The value goes
+  into that one `NewDownload`, prefilled from Options each time the box opens
+  unless he says he wants the last one remembered.
 
 Kept here so the list survives between runs. No release is built from this
 file; a release only happens when the user says so.
