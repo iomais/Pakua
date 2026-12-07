@@ -47,3 +47,7 @@ file; a release only happens when the user says so.
   and dialog icon from its codepoint in the same 36px box and the same two
   tones. Report which icons were swapped and which have no Material
   equivalent.
+  Scope, from his follow-up: EVERY glyph in the program comes from that font -
+  toolbar, menus, dialog buttons and crosses, the queue and Scheduler buttons,
+  the tree's category icons, the status chips, the progress window. Nothing
+  hand-drawn or bespoke stays.
