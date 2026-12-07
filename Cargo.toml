@@ -8,7 +8,7 @@ default-members = ["crates/engine", "crates/app", "crates/host", "crates/egui-ap
 [workspace.package]
 version = "1.0.14"
 edition = "2021"
-license = "MIT"
+license-file = "LICENSE"
 
 [workspace.dependencies]
 anyhow = "1"

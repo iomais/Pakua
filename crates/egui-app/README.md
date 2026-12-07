@@ -4,11 +4,11 @@ Program B's look (Mister Download Manager's IDM-classic theme), drawn with egui/
 over Program A's download model (Program A is the original `Pakua`). This is a
 **standalone prototype**: it does not modify A, and it does not copy any of B's source.
 
-The program is called **Pakua** (Swahili for "download"). Nothing of the old name is left: the crates are `pakua` and `pakua-host`, the data
-folder is `%APPDATA%\Pakua\Pakua\data` (an existing list is copied across once, at
-startup), the diag log is `pakua-diag.log`, the browser helper is `pakua-host.exe` with
-the native-host name `com.pakua.download`, and the add-in under `extension/` is renamed
-too. The old data folder is left on disk untouched.
+The program is called **Pakua** (Swahili for "download"). The crates are `pakua` and
+`pakua-host`, the data folder is `%APPDATA%\Pakua\Pakua\data` (a list already on disk is
+copied across once, at startup), the diag log is `pakua-diag.log`, the browser helper is
+`pakua-host.exe` with the native-host name `com.pakua.download`, and the add-in lives
+under `extension/`.
 
 Every screenshot in `screens/` is real rendered output of this program, captured from the
 egui frame buffer, not a mockup.

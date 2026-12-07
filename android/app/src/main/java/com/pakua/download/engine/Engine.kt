@@ -1,7 +1,7 @@
 package com.pakua.download.engine
 
 /**
- * The download engine of Pakua Download (the same one as the Windows
+ * The download engine of Pakua (the same one as the Windows
  * program), in libpakua.so: crates/android.
  */
 object Engine {

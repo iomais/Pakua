@@ -25,7 +25,7 @@ import java.io.File
 /**
  * The app updates itself, like the Windows program (updates can't be
  * turned off): it looks for a newer version when it starts and every few
- * hours, downloads it (signed by Pakua Download, checked by its SHA-256) and
+ * hours, downloads it (signed by Pakua, checked by its SHA-256) and
  * installs it. Android asks the user to allow it the first time; on Android
  * 12 and newer the later updates install by themselves.
  */

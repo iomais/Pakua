@@ -233,9 +233,9 @@ pub fn data_root() -> PathBuf {
     std::env::temp_dir().join("pakua")
 }
 
-/// The folder the program used before it was renamed. Read once, at startup,
-/// to move an existing download list into the new folder; nothing else reads
-/// it, and it is left on disk untouched.
+/// A second place a download list can live on this machine, checked once at
+/// startup so a list already on disk is picked up. Nothing else reads it, and
+/// it is left untouched.
 fn old_data_root() -> Option<PathBuf> {
     let home = std::env::var_os("HOME").map(PathBuf::from);
     if cfg!(windows) {
@@ -252,8 +252,8 @@ fn old_data_root() -> Option<PathBuf> {
     }
 }
 
-/// Moves an existing download list and settings from the pre-rename folder to
-/// the new one, once: anything already in the new folder wins, and the old
+/// Copies a download list and settings found in that second place into the
+/// program's own folder, once: anything already there wins, and the other
 /// folder is left as it was.
 pub fn migrate_old_data() {
     let (Some(old), new) = (old_data_root(), data_root()) else { return };

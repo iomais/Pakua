@@ -1,4 +1,4 @@
-"""Video pages for Pakua Download on Android: yt-dlp finds the video and its
+"""Video pages for Pakua on Android: yt-dlp finds the video and its
 qualities; the app's engine (crates/android) makes the choices of them and
 downloads, as the Windows program does with yt-dlp's -J answer."""
 

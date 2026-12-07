@@ -57,7 +57,7 @@ fun AboutScreen(onBack: () -> Unit) {
             Box(Modifier.size(88.dp).clip(RoundedCornerShape(24.dp)).background(Ui.Gradient), contentAlignment = Alignment.Center) {
                 Image(painterResource(R.mipmap.ic_launcher_foreground), null, Modifier.size(88.dp))
             }
-            Text("Pakua Download", fontWeight = FontWeight.ExtraBold, fontSize = 24.sp, color = Ui.Ink)
+            Text("Pakua", fontWeight = FontWeight.ExtraBold, fontSize = 24.sp, color = Ui.Ink)
             Text(L.t("version", Updater.current(ctx)), color = Ui.Muted, fontSize = 14.sp)
             Text(L.t("coded_by"), color = Ui.Ink, fontWeight = FontWeight.Bold, fontSize = 16.sp)
 
