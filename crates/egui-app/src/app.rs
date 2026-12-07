@@ -484,6 +484,17 @@ impl Skin {
                 }
             }
         }
+        // the engine keeps downloading between clicks: repaint while there is
+        // something to show, so a status change is never left waiting for a
+        // mouse move
+        let busy = self.store.records.iter().any(|r| {
+            matches!(r.status, crate::model::Status::Queued | crate::model::Status::Connecting | crate::model::Status::Assembling)
+        });
+        ctx.request_repaint_after(std::time::Duration::from_millis(if self.store.downloading() > 0 || busy {
+            200
+        } else {
+            900
+        }));
         if self.opts.window == Win::Options {
             p.rect_filled(full, CornerRadius::ZERO, pal.window);
             crate::options::paint(ctx, &p, full, &self.pal, &self.met, &self.opts_state);
@@ -625,7 +636,7 @@ impl Skin {
             }
         }
         if let Some(Hot::Tb(i)) = self.hot {
-            if ctx.input(|i| i.pointer.primary_clicked()) && TOOLBAR[i].2 {
+            if ctx.input(|i| i.pointer.primary_clicked()) && self.tb_enabled(TOOLBAR[i].0) {
                 self.dispatch(cmd_of(TOOLBAR[i].0), ctx);
             }
         }
@@ -657,19 +668,21 @@ impl Skin {
                 if c.input(|i| i.key_pressed(egui::Key::Escape)) || c.input(|i| i.viewport().close_requested()) {
                     close = true;
                 }
-                if let Some(pos) = c.input(|i| i.pointer.interact_pos()) {
-                    if c.input(|i| i.pointer.primary_clicked()) {
-                        for (rect, act) in hits {
-                            if !rect.contains(pos) {
-                                continue;
-                            }
-                            match act {
-                                crate::sched::Act::Queue(i) => st.sel = i,
-                                crate::sched::Act::Tab(i) => st.tab = i,
-                                crate::sched::Act::Close => close = true,
-                                other => done = Some(other),
+                // the same real interactions as the Options window
+                for (i, (rect, act)) in hits.iter().enumerate() {
+                    if !ui.interact(*rect, ui.id().with(("sch", i)), egui::Sense::click()).clicked() {
+                        continue;
+                    }
+                    match act {
+                        crate::sched::Act::Queue(i) => st.sel = *i,
+                        crate::sched::Act::Tab(i) => st.tab = *i,
+                        crate::sched::Act::Toggle(i) => {
+                            if let Some(v) = st.checks.get_mut(*i) {
+                                *v = !*v;
                             }
                         }
+                        crate::sched::Act::Close => close = true,
+                        other => done = Some(*other),
                     }
                 }
             });
@@ -732,31 +745,78 @@ impl Skin {
                 }
                 let hits = crate::options::paint(ui.ctx(), &p2, r, &pal, &met, &st);
                 let c = ui.ctx().clone();
-                if c.input(|i| i.key_pressed(egui::Key::Escape)) || c.input(|i| i.viewport().close_requested()) {
+                // the open list takes the arrow keys and Enter; Escape closes
+                // the list first and the window only when no list is open
+                if st.dup_open {
+                    let n = crate::options::DUPS.len();
+                    if c.input(|i| i.key_pressed(egui::Key::ArrowDown)) {
+                        st.dup = (st.dup + 1) % n;
+                    }
+                    if c.input(|i| i.key_pressed(egui::Key::ArrowUp)) {
+                        st.dup = (st.dup + n - 1) % n;
+                    }
+                    if c.input(|i| i.key_pressed(egui::Key::Enter)) {
+                        st.dup_open = false;
+                    }
+                }
+                if c.input(|i| i.key_pressed(egui::Key::Escape)) {
+                    if st.dup_open {
+                        st.dup_open = false;
+                    } else {
+                        close = true;
+                    }
+                }
+                if c.input(|i| i.viewport().close_requested()) {
                     close = true;
                 }
-                if let Some(pos) = c.input(|i| i.pointer.interact_pos()) {
-                    if c.input(|i| i.pointer.primary_clicked()) {
-                        for (rect, act) in hits {
-                            if !rect.contains(pos) {
-                                continue;
-                            }
-                            match act {
-                                crate::options::Act::Tab(i) => st.page = i,
-                                crate::options::Act::Check(i) => {
-                                    if let Some(v) = st.checks.get_mut(i) {
-                                        *v = !*v;
-                                    }
-                                }
-                                crate::options::Act::DuplicateCombo => st.dup = (st.dup + 1) % crate::options::DUPS.len(),
-                                crate::options::Act::UserAgent => st.ua_auto = !st.ua_auto,
-                                crate::options::Act::Ok => {
-                                    save = true;
-                                    close = true;
-                                }
-                                _ => {}
+                // every painted target becomes a real egui interaction, in
+                // this viewport's own Ui: the click lands on the widget itself,
+                // at any DPI, instead of on a second hit test of our own
+                let mut clicked: Option<crate::options::Act> = None;
+                for (i, (rect, act)) in hits.iter().enumerate() {
+                    if ui.interact(*rect, ui.id().with(("opt", i)), egui::Sense::click()).clicked() {
+                        clicked = Some(*act);
+                    }
+                }
+                if let Some(act) = clicked {
+                    // anything but the list itself shuts it, without a change
+                    if !matches!(
+                        act,
+                        crate::options::Act::DuplicateCombo | crate::options::Act::DupPick(_) | crate::options::Act::DupClose
+                    ) {
+                        st.dup_open = false;
+                    }
+                    match act {
+                        crate::options::Act::Tab(i) => st.page = i,
+                        crate::options::Act::Check(i) => {
+                            if let Some(v) = st.checks.get_mut(i) {
+                                *v = !*v;
                             }
                         }
+                        crate::options::Act::DuplicateCombo => st.dup_open = !st.dup_open,
+                        crate::options::Act::DupPick(i) => {
+                            st.dup = i.min(crate::options::DUPS.len() - 1);
+                            st.dup_open = false;
+                        }
+                        crate::options::Act::DupClose => st.dup_open = false,
+                        crate::options::Act::UserAgent => st.ua_auto = !st.ua_auto,
+                        crate::options::Act::Ok => {
+                            save = true;
+                            close = true;
+                        }
+                        crate::options::Act::EditProgress => Skin::info_box(
+                            "Customize \"Download progress\" dialog",
+                            "Program A's progress window has no settings of its own: it shows the file name, size, speed and time left, and that layout is fixed.\n\nThis port draws that same window, so there is nothing to set here yet.",
+                        ),
+                        crate::options::Act::EditVirus => Skin::info_box(
+                            "Virus checking settings",
+                            "Program A does not scan downloads, so it has no virus-checking settings to show.\n\nNothing is scanned by this program.",
+                        ),
+                        crate::options::Act::Help => Skin::info_box(
+                            "Pakua Download - Options",
+                            "Downloads: what the program shows when a download starts or finishes, and how a duplicate link is handled.\n\nThe other tabs are Program A's settings; they are not drawn in this port yet.",
+                        ),
+                        _ => {}
                     }
                 }
             });
@@ -1021,6 +1081,40 @@ impl Skin {
         }
     }
 
+    /// A small window that says what a button does: used where Program A has
+    /// nothing to configure, so the button answers instead of doing nothing.
+    fn info_box(title: &str, text: &str) {
+        #[cfg(windows)]
+        {
+            rfd::MessageDialog::new()
+                .set_title(title)
+                .set_description(text)
+                .set_level(rfd::MessageLevel::Info)
+                .show();
+        }
+        #[cfg(not(windows))]
+        {
+            let _ = (title, text);
+        }
+    }
+
+    /// A toolbar button is live when its action has a target: B greys the
+    /// rest, and they come back the moment there is something to act on.
+    fn tb_enabled(&self, tb: Tb) -> bool {
+        use crate::model::Status;
+        let sel = self.selected.and_then(|id| self.store.records.iter().find(|r| r.id == id)).map(|r| r.status);
+        let queued = self.store.records.iter().any(|r| matches!(r.status, Status::Queued));
+        let running = self.store.downloading() > 0;
+        match tb {
+            Tb::Resume => sel.is_some_and(|s| matches!(s, Status::Paused | Status::Failed | Status::Queued)),
+            Tb::Stop => sel.is_some_and(|s| s.is_running() || matches!(s, Status::Queued)),
+            Tb::StopAll => running || queued,
+            Tb::Delete => sel.is_some(),
+            Tb::StopQueue => self.live.is_some() && (running || queued),
+            _ => TOOLBAR.iter().find(|t| t.0 == tb).map(|t| t.2).unwrap_or(false),
+        }
+    }
+
     fn paint_toolbar(&mut self, ctx: &egui::Context, p: &Painter, r: Rect) {
         let pal = self.pal;
         p.rect_filled(r, CornerRadius::ZERO, pal.window);
@@ -1036,7 +1130,8 @@ impl Skin {
         );
 
         let glyph = 36.0;
-        for (i, (which, name, enabled, cx, arrow)) in TOOLBAR.iter().enumerate() {
+        for (i, (which, name, _enabled, cx, arrow)) in TOOLBAR.iter().enumerate() {
+            let enabled = &self.tb_enabled(*which);
             let g = self.galley(ctx, name, self.met.font_small, false);
             let w = (g.size().x + 18.0).max(44.0);
             let btn = Rect::from_min_size(
@@ -1332,10 +1427,52 @@ impl Skin {
             }
             Cmd::Scheduler => self.sched_open = true,
             Cmd::AddToBrowser => crate::nativehost::add_to_browser(ctx),
+            // A's own actions, on A's own manager: the list shows the result
+            // on the next frame, because its snapshot is the truth
+            Cmd::Resume => {
+                if let (Some(l), Some(id)) = (&self.live, self.selected) {
+                    l.start(id);
+                }
+            }
+            Cmd::Stop => {
+                if let (Some(l), Some(id)) = (&self.live, self.selected) {
+                    l.pause(id);
+                }
+            }
+            Cmd::StopAll => {
+                if let Some(l) = &self.live {
+                    l.pause_all();
+                }
+            }
+            // A's "queue" is one of its named queues; the toolbar and the menu
+            // act on the main one, the queue A starts by itself
+            Cmd::StartQueue => {
+                if let Some(l) = &self.live {
+                    l.start_queue(crate::engine::main_queue());
+                }
+            }
+            Cmd::StopQueue => {
+                if let Some(l) = &self.live {
+                    l.stop_queue(crate::engine::main_queue());
+                }
+            }
+            Cmd::Delete => {
+                if let (Some(l), Some(id)) = (&self.live, self.selected) {
+                    l.remove(id);
+                    self.selected = None;
+                }
+            }
+            Cmd::DeleteCompleted => {
+                if let Some(l) = &self.live {
+                    l.remove_completed();
+                }
+            }
             Cmd::Quit => ctx.send_viewport_cmd(egui::ViewportCommand::Close),
             _ => {}
         }
         self.last_cmd = Some(cmd);
+        // the action changed something in the engine: show it now
+        ctx.request_repaint();
     }
 
     fn paint_statusbar(&mut self, ctx: &egui::Context, p: &Painter, r: Rect) {
@@ -1467,14 +1604,14 @@ fn menu_items(menu: usize) -> &'static [(&'static str, bool)] {
             ("Exit", true),
         ],
         2 => &[
-            ("Start", false),
-            ("Stop", false),
-            ("Stop All", false),
+            ("Start", true),
+            ("Stop", true),
+            ("Stop All", true),
             ("-", false),
-            ("Start Queue", false),
-            ("Stop Queue", false),
+            ("Start Queue", true),
+            ("Stop Queue", true),
             ("-", false),
-            ("Delete", false),
+            ("Delete", true),
             ("Delete Completed", true),
         ],
         3 => &[

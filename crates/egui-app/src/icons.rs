@@ -145,24 +145,36 @@ pub fn toolbar(p: &Painter, rect: Rect, which: Tb, enabled: bool) {
             poly(p, &pts, w, top, bottom, band);
         }
         Tb::AddTorrent => {
-            // a hollow horseshoe magnet, opening downward
-            let (ro, ri, leg) = (9.5, 4.5, 11.0);
+            // B's magnet: the horseshoe opens to the lower left, both pole
+            // ends squared off, drawn as one outline like the other glyphs
+            let (ro, ri, leg) = (8.8, 3.8, 7.2);
+            let rot = std::f32::consts::FRAC_PI_4;
+            let (s, co) = (rot.sin(), rot.cos());
+            let turn = |x: f32, y: f32| Pos2::new(c.x + x * co - y * s, c.y + x * s + y * co);
+            let n = 24;
             let mut pts = Vec::new();
-            let n = 20;
+            // over the top, outside
             for i in 0..=n {
                 let a = std::f32::consts::PI + std::f32::consts::PI * i as f32 / n as f32;
-                pts.push(Pos2::new(c.x + ro * a.cos(), c.y + 2.0 + ro * a.sin()));
+                pts.push(turn(ro * a.cos(), ro * a.sin()));
             }
-            pts.push(Pos2::new(c.x + ro, c.y + leg));
-            pts.push(Pos2::new(c.x + ri, c.y + leg));
-            pts.push(Pos2::new(c.x + ri, c.y + 2.0));
+            pts.push(turn(ro, leg));
+            pts.push(turn(ri, leg));
+            // back along the inside
             for i in 0..=n {
                 let a = std::f32::consts::TAU - std::f32::consts::PI * i as f32 / n as f32;
-                pts.push(Pos2::new(c.x + ri * a.cos(), c.y + 2.0 + ri * a.sin()));
+                pts.push(turn(ri * a.cos(), ri * a.sin()));
             }
-            pts.push(Pos2::new(c.x - ro, c.y + leg));
-            pts.push(Pos2::new(c.x - ro, c.y + 2.0));
-            poly(p, &pts, w - 0.2, top, bottom, band);
+            pts.push(turn(-ri, leg));
+            pts.push(turn(-ro, leg));
+            pts.push(turn(-ro, 0.0));
+            poly(p, &pts, w, top, bottom, band);
+            // the two pole ends: a heavier bar across the mouth of each leg
+            for sx in [-1.0f32, 1.0] {
+                let a = turn(sx * ro, leg);
+                let b = turn(sx * ri, leg);
+                p.line_segment([a, b], Stroke::new(w + 0.9, ink(leg + 4.0)));
+            }
         }
         Tb::Resume => {
             p.circle_stroke(c, 11.0, Stroke::new(w, ink(c.y - 10.0)));

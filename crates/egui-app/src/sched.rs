@@ -18,11 +18,13 @@ pub const CAPTION_H: f32 = 28.0;
 pub struct State {
     pub sel: usize,
     pub tab: usize,
+    /// the page's check boxes, in the order they are drawn
+    pub checks: Vec<bool>,
 }
 
 impl Default for State {
     fn default() -> Self {
-        State { sel: 0, tab: 0 }
+        State { sel: 0, tab: 0, checks: vec![false; 24] }
     }
 }
 const DAYS: [&str; 7] = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
@@ -122,6 +124,9 @@ pub fn paint(
 
     let lx = body.left() + 8.0;
     let mut y = body.top() + 8.0;
+    // the check boxes are numbered as they are drawn, which is the same order
+    // every frame, so their state stays with them
+    let mut ci = 0usize;
     // radios
     radio(p, Rect::from_min_size(Pos2::new(lx, y + 1.0), Vec2::splat(13.0)), true, true, pal);
     text_at(ctx, p, Pos2::new(lx + 20.0, y), "One-time downloading", met.font_ui, pal.text, false);
@@ -132,12 +137,12 @@ pub fn paint(
     y += 6.0;
 
     // start download on startup
-    check(p, Rect::from_min_size(Pos2::new(lx, y + 1.0), Vec2::splat(13.0)), false, true, pal);
+    tick(&mut hits, p, Rect::from_min_size(Pos2::new(lx, y + 1.0), Vec2::splat(13.0)), st, &mut ci, pal, body.right());
     text_at(ctx, p, Pos2::new(lx + 20.0, y), "Start download on Pakua Download startup", met.font_ui, pal.text, false);
     y += 21.0;
 
     // start at + time
-    check(p, Rect::from_min_size(Pos2::new(lx, y + 1.0), Vec2::splat(13.0)), false, true, pal);
+    tick(&mut hits, p, Rect::from_min_size(Pos2::new(lx, y + 1.0), Vec2::splat(13.0)), st, &mut ci, pal, body.right());
     text_at(ctx, p, Pos2::new(lx + 20.0, y), "Start download at", met.font_ui, pal.text, false);
     let time = Rect::from_min_size(Pos2::new(body.left() + 150.0, y - 2.0), Vec2::new(92.0, 21.0));
     field(p, time, pal);
@@ -155,7 +160,7 @@ pub fn paint(
     y += 22.0;
 
     // daily + the days
-    check(p, Rect::from_min_size(Pos2::new(lx + 16.0, y + 1.0), Vec2::splat(13.0)), false, true, pal);
+    tick(&mut hits, p, Rect::from_min_size(Pos2::new(lx + 16.0, y + 1.0), Vec2::splat(13.0)), st, &mut ci, pal, body.right());
     text_at(ctx, p, Pos2::new(lx + 36.0, y), "Daily", met.font_ui, pal.text, false);
     let dy = y - 6.0;
     for (i, day) in DAYS.iter().enumerate() {
@@ -163,20 +168,20 @@ pub fn paint(
         let rowi = i % 4;
         let bx = body.left() + 96.0 + col as f32 * 130.0;
         let by = dy + rowi as f32 * 15.0;
-        check(p, Rect::from_min_size(Pos2::new(bx, by + 1.0), Vec2::splat(12.0)), false, true, pal);
+        tick(&mut hits, p, Rect::from_min_size(Pos2::new(bx, by + 1.0), Vec2::splat(12.0)), st, &mut ci, pal, body.right());
         text_at(ctx, p, Pos2::new(bx + 18.0, by), day, met.font_ui, pal.text, false);
     }
     y += 58.0;
 
     // wake the computer
-    check(p, Rect::from_min_size(Pos2::new(lx, y + 1.0), Vec2::splat(13.0)), false, true, pal);
+    tick(&mut hits, p, Rect::from_min_size(Pos2::new(lx, y + 1.0), Vec2::splat(13.0)), st, &mut ci, pal, body.right());
     text_at(ctx, p, Pos2::new(lx + 20.0, y), "Wake the computer to run this queue", met.font_ui, pal.text, false);
     y += 22.0;
     etch(p, body.left() + 4.0, body.right() - 4.0, y);
     y += 6.0;
 
     // stop at + time
-    check(p, Rect::from_min_size(Pos2::new(lx, y + 1.0), Vec2::splat(13.0)), false, true, pal);
+    tick(&mut hits, p, Rect::from_min_size(Pos2::new(lx, y + 1.0), Vec2::splat(13.0)), st, &mut ci, pal, body.right());
     text_at(ctx, p, Pos2::new(lx + 20.0, y), "Stop download at", met.font_ui, pal.text, false);
     let stime = Rect::from_min_size(Pos2::new(body.left() + 150.0, y - 2.0), Vec2::new(92.0, 21.0));
     field(p, stime, pal);
@@ -185,7 +190,7 @@ pub fn paint(
     y += 22.0;
 
     // retries
-    check(p, Rect::from_min_size(Pos2::new(lx, y + 1.0), Vec2::splat(13.0)), false, true, pal);
+    tick(&mut hits, p, Rect::from_min_size(Pos2::new(lx, y + 1.0), Vec2::splat(13.0)), st, &mut ci, pal, body.right());
     text_at(ctx, p, Pos2::new(lx + 20.0, y), "Number of retries for each file if downloading failed :", met.font_ui, pal.text, false);
     let retry = Rect::from_min_size(Pos2::new(body.left() + 356.0, y - 2.0), Vec2::new(30.0, 20.0));
     field(p, retry, pal);
@@ -195,7 +200,7 @@ pub fn paint(
     y += 6.0;
 
     // open the following file
-    check(p, Rect::from_min_size(Pos2::new(lx, y + 1.0), Vec2::splat(13.0)), false, true, pal);
+    tick(&mut hits, p, Rect::from_min_size(Pos2::new(lx, y + 1.0), Vec2::splat(13.0)), st, &mut ci, pal, body.right());
     text_at(ctx, p, Pos2::new(lx + 20.0, y), "Open the following file when done:", met.font_ui, pal.text, false);
     y += 18.0;
     let file = Rect::from_min_size(Pos2::new(body.left() + 18.0, y), Vec2::new(body.width() - 60.0, 20.0));
@@ -215,7 +220,7 @@ pub fn paint(
     .iter()
     .enumerate()
     {
-        check(p, Rect::from_min_size(Pos2::new(lx, y + 1.0), Vec2::splat(13.0)), false, true, pal);
+        tick(&mut hits, p, Rect::from_min_size(Pos2::new(lx, y + 1.0), Vec2::splat(13.0)), st, &mut ci, pal, body.right());
         text_at(ctx, p, Pos2::new(lx + 20.0, y), label, met.font_ui, pal.text, false);
         if i == 2 {
             let combo = Rect::from_min_size(Pos2::new(body.left() + 300.0, y - 2.0), Vec2::new(94.0, 21.0));
@@ -225,7 +230,7 @@ pub fn paint(
         }
         y += 20.0;
     }
-    check(p, Rect::from_min_size(Pos2::new(lx + 22.0, y + 1.0), Vec2::splat(13.0)), false, true, pal);
+    tick(&mut hits, p, Rect::from_min_size(Pos2::new(lx + 22.0, y + 1.0), Vec2::splat(13.0)), st, &mut ci, pal, body.right());
     text_at(ctx, p, Pos2::new(lx + 42.0, y), "Force processes to terminate", met.font_ui, pal.text_disabled, false);
 
     if st.tab == 1 {
@@ -256,6 +261,8 @@ pub fn paint(
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Act {
     Queue(usize),
+    /// a check box, by the order it is drawn in
+    Toggle(usize),
     Tab(usize),
     NewQueue,
     Delete,
@@ -264,6 +271,15 @@ pub enum Act {
     Help,
     Apply,
     Close,
+}
+
+/// One clickable check box: its state, and the row that toggles it.
+fn tick(hits: &mut Vec<(Rect, Act)>, p: &Painter, boxr: Rect, st: &State, ci: &mut usize, pal: &Palette, right: f32) {
+    let on = st.checks.get(*ci).copied().unwrap_or(false);
+    check(p, boxr, on, true, pal);
+    let row = Rect::from_min_max(Pos2::new(boxr.left(), boxr.top() - 2.0), Pos2::new(right, boxr.bottom() + 2.0));
+    hits.push((row, Act::Toggle(*ci)));
+    *ci += 1;
 }
 
 fn check(p: &Painter, r: Rect, on: bool, enabled: bool, pal: &Palette) {

@@ -64,6 +64,18 @@ pub fn data_dir() -> PathBuf {
     std::env::temp_dir().join("pakuadownload")
 }
 
+/// A's own queue: everything that is not in a queue of its own lives in it,
+/// and it is the one A starts by itself.
+#[cfg(feature = "engine")]
+pub fn main_queue() -> u64 {
+    swiftget_engine::config::MAIN_QUEUE
+}
+
+#[cfg(not(feature = "engine"))]
+pub fn main_queue() -> u64 {
+    1
+}
+
 #[cfg(feature = "engine")]
 mod win {
     use super::*;

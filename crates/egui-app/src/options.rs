@@ -40,6 +40,9 @@ pub struct State {
     pub ua_auto: bool,
     pub ua: String,
     pub dup: usize,
+    /// the duplicate-link list is open, and the entry the keys are on
+    pub dup_open: bool,
+    pub dup_hot: usize,
 }
 
 impl Default for State {
@@ -50,6 +53,8 @@ impl Default for State {
             ua_auto: true,
             ua: DEFAULT_UA.to_string(),
             dup: 0,
+            dup_open: false,
+            dup_hot: 0,
         }
     }
 }
@@ -248,6 +253,27 @@ pub fn paint(
     text_at(ctx, p, Pos2::new(combo.left() + 6.0, combo.center().y - 7.0), DUPS[st.dup.min(DUPS.len() - 1)], met.font_ui, pal.text, false);
     crate::icons::split_arrow(p, Rect::from_min_size(Pos2::new(combo.right() - 18.0, combo.center().y - 6.0), Vec2::new(12.0, 12.0)), pal.toolbar_arrow);
     hits.push((combo, Act::DuplicateCombo));
+    if st.dup_open {
+        // the list opens under the box, or over it when there is no room; the
+        // entry that is set is highlighted, and a click anywhere else closes
+        // the list without changing it
+        let eh = 20.0;
+        let h = eh * DUPS.len() as f32 + 2.0;
+        let top = if combo.bottom() + h <= page.bottom() { combo.bottom() } else { combo.top() - h };
+        let list = Rect::from_min_size(Pos2::new(combo.left(), top), Vec2::new(combo.width(), h));
+        p.rect_filled(list, CornerRadius::ZERO, pal.menu);
+        p.rect_stroke(list, CornerRadius::ZERO, Stroke::new(1.0, pal.menu_border), StrokeKind::Inside);
+        for (i, name) in DUPS.iter().enumerate() {
+            let row = Rect::from_min_size(Pos2::new(list.left() + 1.0, list.top() + 1.0 + eh * i as f32), Vec2::new(list.width() - 2.0, eh));
+            if i == st.dup {
+                p.rect_filled(row, CornerRadius::ZERO, pal.menu_hot);
+            }
+            text_at(ctx, p, Pos2::new(row.left() + 6.0, row.center().y - 7.0), name, met.font_ui, pal.text, false);
+            hits.push((row, Act::DupPick(i)));
+        }
+        // under everything: a press on the page closes the list
+        hits.insert(0, (page, Act::DupClose));
+    }
     y += 30.0;
 
     // User-Agent for manually added downloads
@@ -292,6 +318,8 @@ pub enum Act {
     EditProgress,
     EditVirus,
     DuplicateCombo,
+    DupPick(usize),
+    DupClose,
     UserAgent,
     Ok,
     Help,
