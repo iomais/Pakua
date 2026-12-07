@@ -994,9 +994,19 @@ impl Skin {
             });
             self.addurl = st;
             if let Some(url) = submit {
+                // A asks before a duplicate goes in, and a duplicate that is
+                // wanted gets a numbered name instead of a second plain row
                 if let Some(l) = &self.live {
-                    l.add(&url);
+                    let dup = l.find_url(&url);
+                    if !dup || confirm_duplicate() {
+                        let name = if dup { numbered_name(&url, &self.store.records) } else { None };
+                        l.add_named(&url, name);
+                    }
                 }
+                // the download window comes back to the front and stays there
+                ctx.send_viewport_cmd(egui::ViewportCommand::Visible(true));
+                ctx.send_viewport_cmd(egui::ViewportCommand::Focus);
+                ctx.request_repaint();
             }
             if close {
                 self.addurl_open = false;
@@ -1934,4 +1944,36 @@ pub fn resize_behavior(ui: &mut egui::Ui, full: Rect) {
 pub fn toggle_maximized(ctx: &egui::Context) {
     let now = ctx.input(|i| i.viewport().maximized.unwrap_or(false));
     ctx.send_viewport_cmd(egui::ViewportCommand::Maximized(!now));
+}
+
+
+/// A duplicate address asks first: "Add it again under a new name?".
+#[cfg(windows)]
+fn confirm_duplicate() -> bool {
+    rfd::MessageDialog::new()
+        .set_title("Pakua Download")
+        .set_description("This address is already in the download list.\n\nAdd it again under a new name?")
+        .set_buttons(rfd::MessageButtons::YesNo)
+        .show()
+        == rfd::MessageDialogResult::Yes
+}
+
+#[cfg(not(windows))]
+fn confirm_duplicate() -> bool {
+    true
+}
+
+/// "file (1).iso": the next number for a name already in the list.
+fn numbered_name(url: &str, records: &[crate::model::DownloadRecord]) -> Option<String> {
+    let last = url.trim_end_matches('/').rsplit('/').next().unwrap_or("download");
+    let base = last.split(['?', '#']).next().unwrap_or(last);
+    if base.is_empty() {
+        return None;
+    }
+    let (stem, ext) = match base.rsplit_once('.') {
+        Some((s, e)) if !s.is_empty() && e.len() <= 5 => (s, format!(".{e}")),
+        _ => (base, String::new()),
+    };
+    let taken = records.iter().filter(|r| r.file_name.starts_with(stem)).count();
+    Some(format!("{stem} ({}){ext}", taken.max(1)))
 }

@@ -174,6 +174,23 @@ mod win {
             Some(id)
         }
 
+        /// Add with a name of our own (a duplicate gets a numbered one).
+        pub fn add_named(&self, url: &str, name: Option<String>) -> Option<DownloadId> {
+            let url = url.trim();
+            if url.is_empty() {
+                return None;
+            }
+            let req = em::NewDownload { url: url.to_string(), file_name: name, ..Default::default() };
+            let id = self.mgr.add(req);
+            self.mgr.start(id);
+            Some(id)
+        }
+
+        /// Is this address already in the list?
+        pub fn find_url(&self, url: &str) -> bool {
+            self.mgr.find_url(url.trim()).is_some()
+        }
+
         pub fn start(&self, id: DownloadId) {
             self.mgr.start(id);
         }
@@ -263,6 +280,12 @@ impl EngineLink {
     }
     pub fn add(&self, _url: &str) -> Option<DownloadId> {
         None
+    }
+    pub fn add_named(&self, _url: &str, _name: Option<String>) -> Option<DownloadId> {
+        None
+    }
+    pub fn find_url(&self, _url: &str) -> bool {
+        false
     }
     pub fn start(&self, _id: DownloadId) {}
     pub fn pause(&self, _id: DownloadId) {}

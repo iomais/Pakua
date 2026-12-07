@@ -1,0 +1,40 @@
+# Open defects and what is still unwired
+
+Kept here so the list survives between runs. No release is built from this
+file; a release only happens when the user says so.
+
+## Coded, waiting for the user's check on Windows
+
+- Window resize by the border and the four corners, with the resize cursors
+  (cannot be tested on a virtual display with no window manager).
+- Title-bar drag on the main window and on every child window.
+- Add Torrent icon: B's magnet (horseshoe tilted 45 degrees, squared poles).
+- Scheduler check boxes: they keep state and each row toggles. Coded, the
+  click test has not been re-run since the handler was added.
+- List selection: click picks one, Ctrl adds/removes, press-and-drag sweeps a
+  range and drops rows on the way back, Ctrl+A takes all. Coded, the on-screen
+  check is still owed (the first colour probe was wrong).
+- Duplicate address: the Add URL OK asks "already in the download list, add it
+  again under a new name?", and a duplicate that is wanted gets "name (1).ext".
+- After Add URL OK the main window is shown and focused again.
+
+## Open, not done
+
+- Add URL -> OK sometimes does not start a download. Not reproduced yet; the
+  first thing to look at is state left by a Stop or by a selection.
+- Every toolbar button must act on the selection with a correct enabled state:
+  Start, Stop, Delete and Stop All are wired; Delete Completed and the queue
+  buttons still need the same treatment checked one by one.
+- The duplicate-link combo in Options is still UI state only. Program A has a
+  real setting behind it (`Settings::duplicate_action`, 0..3 in B's order), so
+  it must be read on open and written on OK.
+- The eleven Options tabs: General, File types, Save to, Connection,
+  Proxy/Socks, Regional, Archives, then Sounds, Sites Logins, Accounts,
+  Remote. For every control: wired to a real A setting, painted disabled with
+  a one-line reason, or absent because B does not have it.
+- The Scheduler's power-off combo: a real dropdown like the duplicate one.
+- The User-Agent Edit button, if B has one on that row.
+- The browser add-in: the folder is
+  `%APPDATA%\Pakua\Pakua\data\extension` (no `com` level), written on
+  the first normal launch. "Add to browser" (v0.1.3 and later) writes it,
+  copies the path and opens the extensions page.
