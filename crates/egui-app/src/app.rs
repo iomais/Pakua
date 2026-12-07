@@ -780,6 +780,12 @@ impl Skin {
                             }
                         }
                         crate::sched::Act::Mode(m) => st.mode = *m,
+                        crate::sched::Act::SpinStart(d) => {
+                            st.start_min = (*d as i32 + st.start_min as i32).rem_euclid(24 * 60) as u32
+                        }
+                        crate::sched::Act::SpinStop(d) => {
+                            st.stop_min = (*d as i32 + st.stop_min as i32).rem_euclid(24 * 60) as u32
+                        }
                         crate::sched::Act::Close => close = true,
                         other => done = Some(*other),
                     }

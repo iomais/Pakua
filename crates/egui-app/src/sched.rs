@@ -20,13 +20,16 @@ pub struct State {
     pub tab: usize,
     /// the schedule's mode: 0 one-time downloading, 1 periodic synchronization
     pub mode: usize,
+    /// start and stop time, in minutes after midnight
+    pub start_min: u32,
+    pub stop_min: u32,
     /// the page's check boxes, in the order they are drawn
     pub checks: Vec<bool>,
 }
 
 impl Default for State {
     fn default() -> Self {
-        State { sel: 0, tab: 0, mode: 0, checks: vec![false; 24] }
+        State { sel: 0, tab: 0, mode: 0, start_min: 23 * 60, stop_min: 7 * 60 + 30, checks: vec![false; 24] }
     }
 }
 const DAYS: [&str; 7] = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
@@ -154,8 +157,10 @@ pub fn paint(
     text_at(ctx, p, Pos2::new(lx + 20.0, y), "Start download at", met.font_ui, pal.text, false);
     let time = Rect::from_min_size(Pos2::new(body.left() + 150.0, y - 2.0), Vec2::new(92.0, 21.0));
     field(p, time, pal);
-    text_at(ctx, p, Pos2::new(time.left() + 6.0, y), "11:00:00 PM", met.font_ui, pal.text_disabled, false);
+    text_at(ctx, p, Pos2::new(time.left() + 6.0, y), &clock_text(st.start_min), met.font_ui, pal.text_disabled, false);
     spinner(p, time, pal);
+    hits.push((spin_up(time), Act::SpinStart(1)));
+    hits.push((spin_down(time), Act::SpinStart(-1)));
     y += 22.0;
 
     // once at + date
@@ -193,8 +198,10 @@ pub fn paint(
     text_at(ctx, p, Pos2::new(lx + 20.0, y), "Stop download at", met.font_ui, pal.text, false);
     let stime = Rect::from_min_size(Pos2::new(body.left() + 150.0, y - 2.0), Vec2::new(92.0, 21.0));
     field(p, stime, pal);
-    text_at(ctx, p, Pos2::new(stime.left() + 6.0, y), "7:30:00 AM", met.font_ui, pal.text_disabled, false);
+    text_at(ctx, p, Pos2::new(stime.left() + 6.0, y), &clock_text(st.stop_min), met.font_ui, pal.text_disabled, false);
     spinner(p, stime, pal);
+    hits.push((spin_up(stime), Act::SpinStop(1)));
+    hits.push((spin_down(stime), Act::SpinStop(-1)));
     y += 22.0;
 
     // retries
@@ -273,6 +280,9 @@ pub enum Act {
     Toggle(usize),
     /// the schedule's mode, by its radio: 0 one-time, 1 periodic
     Mode(usize),
+    /// a spinner arrow: the start time or the stop time, by so many minutes
+    SpinStart(i32),
+    SpinStop(i32),
     Tab(usize),
     NewQueue,
     Delete,
@@ -331,6 +341,27 @@ fn field(p: &Painter, r: Rect, pal: &Palette) {
 }
 
 /// A spin box's up/down arrows at the box's end.
+/// The clickable halves of a spinner's arrows.
+fn spin_up(r: Rect) -> Rect {
+    Rect::from_min_max(Pos2::new(r.right() - 18.0, r.top() + 1.0), Pos2::new(r.right() - 1.0, r.center().y))
+}
+fn spin_down(r: Rect) -> Rect {
+    Rect::from_min_max(Pos2::new(r.right() - 18.0, r.center().y), Pos2::new(r.right() - 1.0, r.bottom() - 1.0))
+}
+
+/// "11:00:00 PM", "7:30:00 AM": the clock B's spinner fields show.
+fn clock_text(mins: u32) -> String {
+    let m = mins % (24 * 60);
+    let (h24, mi) = (m / 60, m % 60);
+    let (h12, half) = match h24 {
+        0 => (12, "AM"),
+        1..=11 => (h24, "AM"),
+        12 => (12, "PM"),
+        _ => (h24 - 12, "PM"),
+    };
+    format!("{h12}:{mi:02}:00 {half}")
+}
+
 fn spinner(p: &Painter, r: Rect, pal: &Palette) {
     let x = r.right() - 9.0;
     p.rect_filled(
