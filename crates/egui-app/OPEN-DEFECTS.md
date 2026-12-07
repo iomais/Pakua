@@ -38,3 +38,12 @@ file; a release only happens when the user says so.
   `%APPDATA%\Pakua\Pakua\data\extension` (no `com` level), written on
   the first normal launch. "Add to browser" (v0.1.3 and later) writes it,
   copies the path and opens the extensions page.
+
+- Icons: he sent https://fonts.google.com/icons with no words - the toolbar
+  and dialog glyphs should be Material Symbols / Material Icons instead of the
+  hand-drawn shapes. Layout, colours and spacing stay exactly as they are; only
+  the glyphs change. Plan: take the Material Symbols font (Apache 2.0), subset
+  it to the icons actually used, embed it in the crate, and draw each toolbar
+  and dialog icon from its codepoint in the same 36px box and the same two
+  tones. Report which icons were swapped and which have no Material
+  equivalent.
