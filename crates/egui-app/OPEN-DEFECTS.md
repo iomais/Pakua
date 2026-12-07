@@ -35,6 +35,39 @@ an older install's shortcuts and registry entries, and the migration path that
 reads the old data folder once.
 
 
+## Defects he reported on v0.1.9, and where each one stands
+
+Fixed and shipped in v0.1.11:
+- The title bar printed Program A's engine version ("Pakua 1.0.14"), which read
+  as a Pakua release. It now prints the Pakua release version the exe was built
+  from (v0.1.11 shows "Pakua 0.1.11"), so the number he sees is the number on
+  the release page.
+- The column header ("Description") painted past the list's right border onto
+  the window edge. Header text and its separators are now clipped to the list
+  frame; the rest of that column is reachable by the bottom scroll bar.
+- Dialogs opened wherever the window manager drops a new top-level window (top
+  left of the desktop). Scheduler, Options, Add URL and the progress window now
+  open centred on the main window.
+
+Verified working in the same build:
+- The bottom horizontal scroll bar did nothing in v0.1.9 because the drag code
+  was not in that build. It is in v0.1.10/v0.1.11: pressing on the bar and
+  dragging scrolls the columns (checked by pixel diff: the list area changes,
+  `hscroll` follows the pointer).
+
+Still open:
+- The progress window's three tabs ("Download status", "Speed Limiter",
+  "Options on completion") are drawn, and only the first is live. Clicking the
+  other two does nothing yet.
+- Minimize does not hide to the notification area, and a tray icon with
+  double-click to restore does not exist yet.
+- "Add URL → OK sometimes does not start" still needs his `pakua-diag.log`.
+- The duplicate-link combo is still UI only (A's `Settings::duplicate_action`
+  is not wired).
+- The Server column shows a placeholder ("this computer • about 1 ms") instead
+  of the real host and its country flag.
+- `screens/*.png` are older than the current look.
+
 Kept here so the list survives between runs. No release is built from this
 file; a release only happens when the user says so.
 

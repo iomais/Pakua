@@ -1510,6 +1510,9 @@ impl Skin {
 
         let scroll = self.hscroll;
         let mut x = header.left() - scroll;
+        // the header cannot paint past the list's own border, whatever column
+        // happens to sit half outside it
+        let hp = p.with_clip_rect(header);
         for (i, (col, title, w, funnel, right)) in COLS.iter().enumerate() {
             let cell = Rect::from_min_size(Pos2::new(x, header.top()), Vec2::new(*w, header.height()));
             if cell.right() > header.left() && cell.left() < header.right() {
@@ -1519,7 +1522,7 @@ impl Skin {
                 }
                 let g = self.galley(ctx, title, self.met.font_small, false);
                 let tx = if *funnel { cell.left() + 6.0 } else { cell.center().x - g.size().x * 0.5 };
-                p.with_clip_rect(cell.intersect(header)).galley(
+                hp.with_clip_rect(cell).galley(
                     Pos2::new(tx, cell.center().y - g.size().y * 0.5),
                     g,
                     pal.menu_text,
@@ -1527,7 +1530,7 @@ impl Skin {
                 if *funnel {
                     icons::funnel(p, cell, Color32::from_rgb(0x9a, 0x9a, 0x9a));
                 }
-                p.line_segment(
+                hp.line_segment(
                     [Pos2::new(cell.right(), cell.top() + 3.0), Pos2::new(cell.right(), cell.bottom() - 3.0)],
                     Stroke::new(1.0, pal.header_sep),
                 );
