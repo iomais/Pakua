@@ -22,6 +22,17 @@ jobs:
 
       - uses: Swatinem/rust-cache@v2
 
+      - name: Version from the tag
+        shell: pwsh
+        run: |
+          # the caption prints the crate version, so the crate has to carry the
+          # tag's number: a v0.1.12 build must not say 0.1.11
+          $ver = "${{ github.ref_name }}".TrimStart('v')
+          if (-not $ver) { $ver = "0.0.0" }
+          $manifest = "crates/egui-app/Cargo.toml"
+          (Get-Content $manifest) -replace '^version = ".*"', "version = \"$ver\"" | Set-Content -Encoding utf8 $manifest
+          Get-Content $manifest | Select-Object -First 4
+
       - name: Build the app and the browser helper
         run: cargo build --release -p pakua --features engine --bins
 

@@ -1,6 +1,6 @@
 [package]
 name = "pakua"
-version = "0.1.11"
+version = "0.1.12"
 license-file.workspace = true
 edition = "2021"
 description = "Prototype: Program B's (IDM-classic) egui look over Program A's download model"

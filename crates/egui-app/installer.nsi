@@ -34,6 +34,24 @@ ShowUninstDetails show
 !insertmacro MUI_LANGUAGE "English"
 !insertmacro MUI_LANGUAGE "Arabic"
 
+!include "StrFunc.nsh"
+${StrStr}
+
+; Windows will not let the installer replace a running exe. Without this check
+; the copy fails with a file-in-use message, and pressing Ignore leaves the old
+; build behind a registry entry that says the new version is installed.
+Function .onInit
+  check_running:
+  nsExec::ExecToStack 'tasklist /FI "IMAGENAME eq pakua.exe" /NH'
+  Pop $0
+  Pop $1
+  ${StrStr} $2 $1 "pakua.exe"
+  StrCmp $2 "" not_running
+  MessageBox MB_RETRYCANCEL|MB_ICONEXCLAMATION "Pakua is running. Close it, then press Retry." /SD IDCANCEL IDRETRY check_running
+  Abort
+  not_running:
+FunctionEnd
+
 Function LaunchPakua
   ; through explorer, which runs as the logged-in user: the program must not
   ; inherit the installer's admin rights
@@ -55,6 +73,7 @@ Section "Pakua" SecMain
   DeleteRegKey HKLM "Software\Pakua\Pakua"
 
   SetOutPath "$INSTDIR"
+  SetOverwrite on
   File "pakua.exe"
   ; the helper the browser starts for the add-in (native messaging). Its file
   ; name stays as it is: the browser is pointed at it by the native-host
