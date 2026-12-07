@@ -263,6 +263,8 @@ pub struct Skin {
     last_cmd: Option<crate::commands::Cmd>,
     live: Option<crate::engine::EngineLink>,
     diag: Diag,
+    opts_state: crate::options::State,
+    sched_state: crate::sched::State,
 }
 
 impl Skin {
@@ -311,6 +313,8 @@ impl Skin {
             last_cmd: None,
             live,
             diag: Diag::new(),
+            opts_state: crate::options::State::default(),
+            sched_state: crate::sched::State::default(),
             addurl: crate::addurl::AddUrl {
                 url: "https://releases.ubuntu.com/26.04/ubuntu-26.04-desktop-amd64.iso".into(),
                 ..Default::default()
@@ -478,13 +482,13 @@ impl Skin {
         }
         if self.opts.window == Win::Options {
             p.rect_filled(full, CornerRadius::ZERO, pal.window);
-            crate::options::paint(ctx, &p, full, &self.pal, &self.met);
+            crate::options::paint(ctx, &p, full, &self.pal, &self.met, &self.opts_state);
             self.screenshot_tick(ctx);
             return;
         }
         if self.opts.window == Win::Scheduler {
             p.rect_filled(full, CornerRadius::ZERO, pal.window);
-            crate::sched::paint(ctx, &p, full, &self.pal, &self.met);
+            crate::sched::paint(ctx, &p, full, &self.pal, &self.met, &self.sched_state, &[]);
             self.screenshot_tick(ctx);
             return;
         }
@@ -515,7 +519,7 @@ impl Skin {
 
         // hover comes from the rects painted last frame
         let ptr = ctx.input(|i| i.pointer.hover_pos());
-        self.hot = ptr.and_then(|pp| self.hits.iter().find(|(r, _)| r.contains(pp)).map(|(_, h)| *h));
+        self.hot = ptr.and_then(|pp| self.hits.iter().rev().find(|(r, _)| r.contains(pp)).map(|(_, h)| *h));
         let clicked = ctx.input(|i| i.pointer.primary_clicked());
         // every change of what is under the pointer goes to the log: it is the
         // first thing to read when a click lands somewhere other than it looks
@@ -564,7 +568,9 @@ impl Skin {
             // arrive without a hover frame before it (first click after the
             // window takes focus), and last frame's rects may be gone
             if let Some(pp) = ptr.or_else(|| ctx.input(|i| i.pointer.interact_pos())) {
-                if let Some((_, h)) = self.hits.iter().find(|(r, _)| r.contains(pp)) {
+                // topmost wins: the popup is painted last, so it is tested
+                // first, and a menu item is not shadowed by the toolbar under it
+                if let Some((_, h)) = self.hits.iter().rev().find(|(r, _)| r.contains(pp)) {
                     self.hot = Some(*h);
                 }
             }
@@ -580,6 +586,10 @@ impl Skin {
             if let Some(h) = self.hot {
                 self.activate(h, ctx);
             } else {
+                self.open_menu = None;
+            }
+            // a click anywhere that is not the open menu or its titles closes it
+            if self.open_menu.is_some() && !matches!(self.hot, Some(Hot::MenuItem(_)) | Some(Hot::Menu(_))) {
                 self.open_menu = None;
             }
         }
@@ -600,7 +610,10 @@ impl Skin {
         if self.sched_open && self.opts.window == Win::Main {
             let pal = self.pal;
             let met = self.met;
+            let queues = self.live.as_ref().map(|l| l.queues()).unwrap_or_default();
+            let mut st = self.sched_state.clone();
             let mut close = false;
+            let mut done: Option<crate::sched::Act> = None;
             let vb = egui::ViewportBuilder::default()
                 .with_inner_size([651.0, 530.0])
                 .with_decorations(false)
@@ -611,20 +624,57 @@ impl Skin {
                 let bar = Rect::from_min_size(r.min, Vec2::new(r.width(), crate::sched::CAPTION_H));
                 caption_behavior(ui, bar, true);
                 caption_act(ui.ctx(), bar);
-                let hits = crate::sched::paint(ui.ctx(), &p2, r, &pal, &met);
-                if ui.ctx().input(|i| i.key_pressed(egui::Key::Escape)) {
+                let hits = crate::sched::paint(ui.ctx(), &p2, r, &pal, &met, &st, &queues);
+                let c = ui.ctx().clone();
+                if c.input(|i| i.key_pressed(egui::Key::Escape)) {
                     close = true;
                 }
-                if let Some(pos) = ui.ctx().input(|i| i.pointer.interact_pos()) {
-                    if ui.ctx().input(|i| i.pointer.primary_clicked()) {
+                if let Some(pos) = c.input(|i| i.pointer.interact_pos()) {
+                    if c.input(|i| i.pointer.primary_clicked()) {
                         for (rect, act) in hits {
-                            if rect.contains(pos) && act == crate::sched::Act::Close {
-                                close = true;
+                            if !rect.contains(pos) {
+                                continue;
+                            }
+                            match act {
+                                crate::sched::Act::Queue(i) => st.sel = i,
+                                crate::sched::Act::Tab(i) => st.tab = i,
+                                crate::sched::Act::Close => close = true,
+                                other => done = Some(other),
                             }
                         }
                     }
                 }
             });
+            self.sched_state = st;
+            // the queue buttons act on A's own queues, through A's manager
+            if let Some(act) = done {
+                if let Some(l) = &self.live {
+                    let sel = self.sched_state.sel.min(queues.len().saturating_sub(1));
+                    let id = queues.get(sel).map(|(id, _, _)| *id);
+                    match act {
+                        crate::sched::Act::NewQueue => {
+                            let name = format!("Queue {}", queues.len() + 1);
+                            l.new_queue(&name);
+                        }
+                        crate::sched::Act::Delete => {
+                            if let Some(id) = id {
+                                l.delete_queue(id);
+                            }
+                        }
+                        crate::sched::Act::StartNow => {
+                            if let Some(id) = id {
+                                l.start_queue(id);
+                            }
+                        }
+                        crate::sched::Act::Stop => {
+                            if let Some(id) = id {
+                                l.stop_queue(id);
+                            }
+                        }
+                        _ => {}
+                    }
+                }
+            }
             if close {
                 self.sched_open = false;
             }
@@ -633,7 +683,9 @@ impl Skin {
         if self.options_open && self.opts.window == Win::Main {
             let pal = self.pal;
             let met = self.met;
+            let mut st = self.opts_state.clone();
             let mut close = false;
+            let mut save = false;
             let vb = egui::ViewportBuilder::default()
                 .with_inner_size([523.0, 584.0])
                 .with_decorations(false)
@@ -644,11 +696,50 @@ impl Skin {
                 let bar = Rect::from_min_size(r.min, Vec2::new(r.width(), crate::options::CAPTION_H));
                 caption_behavior(ui, bar, true);
                 caption_act(ui.ctx(), bar);
-                crate::options::paint(ui.ctx(), &p2, r, &pal, &met);
-                if ui.ctx().input(|i| i.key_pressed(egui::Key::Escape)) {
+                let hits = crate::options::paint(ui.ctx(), &p2, r, &pal, &met, &st);
+                let c = ui.ctx().clone();
+                if c.input(|i| i.key_pressed(egui::Key::Escape)) {
                     close = true;
                 }
+                if let Some(pos) = c.input(|i| i.pointer.interact_pos()) {
+                    if c.input(|i| i.pointer.primary_clicked()) {
+                        for (rect, act) in hits {
+                            if !rect.contains(pos) {
+                                continue;
+                            }
+                            match act {
+                                crate::options::Act::Tab(i) => st.page = i,
+                                crate::options::Act::Check(i) => {
+                                    if let Some(v) = st.checks.get_mut(i) {
+                                        *v = !*v;
+                                    }
+                                }
+                                crate::options::Act::DuplicateCombo => st.dup = (st.dup + 1) % crate::options::DUPS.len(),
+                                crate::options::Act::UserAgent => st.ua_auto = !st.ua_auto,
+                                crate::options::Act::Ok => {
+                                    save = true;
+                                    close = true;
+                                }
+                                _ => {}
+                            }
+                        }
+                    }
+                }
             });
+            self.opts_state = st;
+            if save {
+                // only the boxes that have a Program A setting are written, and
+                // over A's current values, so nothing else is clobbered
+                if let Some(l) = &self.live {
+                    let mut e = l.settings();
+                    e.show_complete_dialog = self.opts_state.checks[2];
+                    if !self.opts_state.ua_auto && !self.opts_state.ua.trim().is_empty() {
+                        e.user_agent = self.opts_state.ua.trim().to_string();
+                    }
+                    let ok = l.apply_settings(&e);
+                    self.diag.write(&format!("options save ok={ok}"));
+                }
+            }
             if close {
                 self.options_open = false;
             }
@@ -1163,7 +1254,18 @@ impl Skin {
         use crate::commands::Cmd;
         match cmd {
             Cmd::AddUrl => self.addurl_open = true,
-            Cmd::Options => self.options_open = true,
+            Cmd::Options => {
+                self.options_open = true;
+                // read A's own values, so the boxes show what is really set
+                if let Some(l) = &self.live {
+                    let s = l.settings();
+                    self.opts_state.checks[2] = s.show_complete_dialog;
+                    if !s.user_agent.is_empty() {
+                        self.opts_state.ua = s.user_agent.clone();
+                    }
+                    self.opts_state.ua_auto = true;
+                }
+            }
             Cmd::Scheduler => self.sched_open = true,
             Cmd::Quit => ctx.send_viewport_cmd(egui::ViewportCommand::Close),
             _ => {}

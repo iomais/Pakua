@@ -13,14 +13,33 @@ const W: f32 = 651.0;
 const H: f32 = 530.0;
 pub const CAPTION_H: f32 = 28.0;
 
-pub const QUEUES: [&str; 3] = ["Main download queue", "Synchronization queue", "Download limits"];
+/// What the window keeps while it is open: the chosen queue and the open tab.
+#[derive(Clone)]
+pub struct State {
+    pub sel: usize,
+    pub tab: usize,
+}
+
+impl Default for State {
+    fn default() -> Self {
+        State { sel: 0, tab: 0 }
+    }
+}
 const DAYS: [&str; 7] = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
 
 pub fn size() -> Vec2 {
     Vec2::new(W, H)
 }
 
-pub fn paint(ctx: &egui::Context, p: &Painter, r: Rect, pal: &Palette, met: &Metrics) -> Vec<(Rect, Act)> {
+pub fn paint(
+    ctx: &egui::Context,
+    p: &Painter,
+    r: Rect,
+    pal: &Palette,
+    met: &Metrics,
+    st: &State,
+    queues: &[(u64, String, u32)],
+) -> Vec<(Rect, Act)> {
     let o = Pos2::new(r.left(), r.top() + CAPTION_H);
     let at = |x: f32, y: f32| Pos2::new(o.x + x, o.y + y);
     let mut hits = Vec::new();
@@ -47,9 +66,12 @@ pub fn paint(ctx: &egui::Context, p: &Painter, r: Rect, pal: &Palette, met: &Met
     p.galley(Pos2::new(panel.center().x - qtitle.size().x * 0.5 + 10.0, panel.top() + 8.0), qtitle, pal.text);
 
     let mut y = panel.top() + 30.0;
-    for (i, name) in QUEUES.iter().enumerate() {
+    if queues.is_empty() {
+        text_at(ctx, p, Pos2::new(panel.left() + 12.0, y), "No queues yet", met.font_ui, pal.muted, false);
+    }
+    for (i, (_id, name, _max)) in queues.iter().enumerate() {
         let row = Rect::from_min_size(Pos2::new(panel.left() + 1.0, y), Vec2::new(panel.width() - 2.0, 20.0));
-        if i == 0 {
+        if i == st.sel {
             p.rect_filled(row, CornerRadius::ZERO, pal.selection_inactive);
         }
         // a small queue glyph
@@ -73,7 +95,7 @@ pub fn paint(ctx: &egui::Context, p: &Painter, r: Rect, pal: &Palette, met: &Met
     hits.push((del, Act::Delete));
 
     // ---- the page's title and tabs ----
-    let title = "Main download queue";
+    let title = queues.get(st.sel).map(|(_, n, _)| n.as_str()).unwrap_or("Main download queue");
     let tg = galley(ctx, title, met.font_ui, false);
     p.galley(Pos2::new((at(212.0, 30.0).x + at(620.0, 30.0).x) * 0.5 - tg.size().x * 0.5, o.y + 30.0), tg, pal.text);
     let mut x = o.x + 218.0;
@@ -81,7 +103,7 @@ pub fn paint(ctx: &egui::Context, p: &Painter, r: Rect, pal: &Palette, met: &Met
         let g = galley(ctx, name, met.font_ui, false);
         let w = g.size().x + 18.0;
         let tab = Rect::from_min_size(Pos2::new(x, o.y + 50.0), Vec2::new(w, 22.0));
-        if i == 0 {
+        if i == st.tab {
             p.rect_filled(Rect::from_min_max(tab.min, Pos2::new(tab.right(), tab.bottom() + 2.0)), CornerRadius::ZERO, Color32::WHITE);
             p.rect_stroke(tab, CornerRadius::ZERO, Stroke::new(1.0, Color32::from_rgb(0xd0, 0xd0, 0xd0)), StrokeKind::Inside);
         } else {
@@ -205,6 +227,14 @@ pub fn paint(ctx: &egui::Context, p: &Painter, r: Rect, pal: &Palette, met: &Met
     }
     check(p, Rect::from_min_size(Pos2::new(lx + 22.0, y + 1.0), Vec2::splat(13.0)), false, true, pal);
     text_at(ctx, p, Pos2::new(lx + 42.0, y), "Force processes to terminate", met.font_ui, pal.text_disabled, false);
+
+    if st.tab == 1 {
+        // B's second page lists the queue's files; this build does not draw it
+        p.rect_filled(body, CornerRadius::ZERO, Color32::WHITE);
+        p.rect_stroke(body, CornerRadius::ZERO, Stroke::new(1.0, Color32::from_rgb(0xd6, 0xd6, 0xd6)), StrokeKind::Inside);
+        text_at(ctx, p, Pos2::new(body.left() + 8.0, body.top() + 8.0), "Files in the queue", met.font_ui_bold, pal.text, true);
+        text_at(ctx, p, Pos2::new(body.left() + 8.0, body.top() + 32.0), "This page is not built in the port yet.", met.font_ui, pal.text, false);
+    }
 
     // ---- the bottom buttons ----
     let by = r.bottom() - 33.0;

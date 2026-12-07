@@ -18,6 +18,39 @@ use crate::model::{DownloadId, DownloadKind, DownloadRecord, Status};
 #[cfg(feature = "engine")]
 pub use win::EngineLink;
 
+/// The engine settings this port reads and writes: the fields of Program A's
+/// `Settings` that B's configuration dialog can actually reach.
+#[derive(Clone, Debug)]
+pub struct EngineSettings {
+    pub user_agent: String,
+    pub show_complete_dialog: bool,
+    pub clipboard_monitor: bool,
+    pub connections: u32,
+    pub max_active: u32,
+    pub speed_limit_kb: u64,
+    pub retries: u32,
+    pub category_folders: bool,
+    pub show_progress_window: bool,
+    pub browser_port: u16,
+}
+
+impl Default for EngineSettings {
+    fn default() -> Self {
+        EngineSettings {
+            user_agent: String::new(),
+            show_complete_dialog: true,
+            clipboard_monitor: false,
+            connections: 8,
+            max_active: 0,
+            speed_limit_kb: 0,
+            retries: 3,
+            category_folders: true,
+            show_progress_window: false,
+            browser_port: 9614,
+        }
+    }
+}
+
 /// Where the program keeps its downloads and settings.
 #[cfg(feature = "engine")]
 pub fn data_dir() -> PathBuf {
@@ -150,6 +183,56 @@ mod win {
         pub fn events(&self) -> usize {
             self.mgr.take_events().len()
         }
+
+        /// A's settings, in the shape the dialog reads.
+        pub fn settings(&self) -> EngineSettings {
+            let s = self.mgr.settings();
+            EngineSettings {
+                user_agent: s.user_agent,
+                show_complete_dialog: s.show_complete_dialog,
+                clipboard_monitor: s.clipboard_monitor,
+                connections: s.connections,
+                max_active: s.max_active,
+                speed_limit_kb: s.speed_limit_kb,
+                retries: s.retries,
+                category_folders: s.category_folders,
+                show_progress_window: s.show_progress_window,
+                browser_port: s.browser_port,
+            }
+        }
+
+        /// Write the dialog's values back through A's own save path.
+        pub fn apply_settings(&self, e: &EngineSettings) -> bool {
+            let mut s = self.mgr.settings();
+            s.user_agent = e.user_agent.clone();
+            s.show_complete_dialog = e.show_complete_dialog;
+            s.clipboard_monitor = e.clipboard_monitor;
+            s.connections = e.connections;
+            s.max_active = e.max_active;
+            s.speed_limit_kb = e.speed_limit_kb;
+            s.retries = e.retries;
+            s.category_folders = e.category_folders;
+            s.show_progress_window = e.show_progress_window;
+            s.browser_port = e.browser_port;
+            self.mgr.set_settings(s).is_ok()
+        }
+
+        /// A's queues: id, name, files at a time.
+        pub fn queues(&self) -> Vec<(u64, String, u32)> {
+            self.mgr.settings().queues.iter().map(|q| (q.id, q.name.clone(), q.max_parallel)).collect()
+        }
+        pub fn new_queue(&self, name: &str) -> Option<u64> {
+            self.mgr.add_queue(name, 1, None).ok()
+        }
+        pub fn delete_queue(&self, id: u64) -> bool {
+            self.mgr.delete_queue(id).is_ok()
+        }
+        pub fn start_queue(&self, id: u64) {
+            self.mgr.start_queue(id)
+        }
+        pub fn stop_queue(&self, id: u64) {
+            self.mgr.stop_queue(id)
+        }
     }
 }
 
@@ -178,6 +261,23 @@ impl EngineLink {
     pub fn events(&self) -> usize {
         0
     }
+    pub fn settings(&self) -> EngineSettings {
+        EngineSettings::default()
+    }
+    pub fn apply_settings(&self, _e: &EngineSettings) -> bool {
+        false
+    }
+    pub fn queues(&self) -> Vec<(u64, String, u32)> {
+        Vec::new()
+    }
+    pub fn new_queue(&self, _name: &str) -> Option<u64> {
+        None
+    }
+    pub fn delete_queue(&self, _id: u64) -> bool {
+        false
+    }
+    pub fn start_queue(&self, _id: u64) {}
+    pub fn stop_queue(&self, _id: u64) {}
 }
 
 /// What the browser extension needs to know from Options, read from the

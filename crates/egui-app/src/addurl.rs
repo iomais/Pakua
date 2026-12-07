@@ -96,7 +96,9 @@ pub fn paint(
 
     // Address
     text_at(ctx, p, at(Pos2::new(l.address_label.x, l.address_label.y - 11.0)), "Address", met.font_ui, pal.text, false);
-    field(ctx, p, rc(l.address), &st.url, false, pal, met, false);
+    // the frame only: the live text widget sits on top of this box and draws
+    // the value itself, so painting it here too would draw it twice
+    field(ctx, p, rc(l.address), "", false, pal, met, false);
     // the arrow at the box's end: the last 20 addresses
     let arrow = Pos2::new(rc(l.address).right() - 10.0, rc(l.address).center().y);
     p.add(egui::Shape::convex_polygon(
