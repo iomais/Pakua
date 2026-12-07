@@ -88,6 +88,10 @@ pub struct Palette {
     pub caption_hot: Color32,
     pub caption_close: Color32,
     pub caption_close_text: Color32,
+    /// Hover of the minimize button (green) and of maximize/restore (orange).
+    /// Both carry a white glyph, as the close button does.
+    pub caption_min: Color32,
+    pub caption_max: Color32,
 }
 
 impl Palette {
@@ -150,6 +154,8 @@ impl Palette {
         caption_hot: rgb(0xe8, 0xe8, 0xe8),
         caption_close: rgb(0xc4, 0x2b, 0x1c),
         caption_close_text: grey(0xff),
+        caption_min: rgb(0x1f, 0x9d, 0x55),
+        caption_max: rgb(0xe0, 0x8a, 0x00),
     };
 }
 

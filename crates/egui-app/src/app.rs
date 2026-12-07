@@ -2127,11 +2127,17 @@ pub fn paint_caption(
     for i in 0..3 {
         let br = Rect::from_min_size(Pos2::new(r.right() - bw * (3 - i) as f32, r.top()), Vec2::new(bw, r.height()));
         let is_hot = hot == Some(i);
+        // hover: minimize green, maximize orange, close red, each with a white
+        // glyph; the plain bar keeps the caption colour and dark glyphs
+        let (fill, ink) = match i {
+            0 if is_hot => (pal.caption_min, pal.caption_close_text),
+            1 if is_hot => (pal.caption_max, pal.caption_close_text),
+            2 if is_hot => (pal.caption_close, pal.caption_close_text),
+            _ => (pal.caption, pal.caption_text),
+        };
         if is_hot {
-            let fill = if i == 2 { pal.caption_close } else { pal.caption_hot };
             p.rect_filled(br, CornerRadius::ZERO, fill);
         }
-        let ink = if is_hot && i == 2 { pal.caption_close_text } else { pal.caption_text };
         let c = br.center();
         match i {
             0 => {
