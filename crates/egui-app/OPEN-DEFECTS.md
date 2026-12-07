@@ -9,14 +9,35 @@ file; a release only happens when the user says so.
   (cannot be tested on a virtual display with no window manager).
 - Title-bar drag on the main window and on every child window.
 - Add Torrent icon: B's magnet (horseshoe tilted 45 degrees, squared poles).
-- Scheduler check boxes: they keep state and each row toggles. Coded, the
-  click test has not been re-run since the handler was added.
-- List selection: click picks one, Ctrl adds/removes, press-and-drag sweeps a
-  range and drops rows on the way back, Ctrl+A takes all. Coded, the on-screen
-  check is still owed (the first colour probe was wrong).
+- Scheduler check boxes: "Start download on Pakua Download startup" and "Wake
+  the computer to run this queue" toggle on screen (pixel diff on the box
+  itself). Verified on a virtual display.
+- List selection, all verified on screen with pixel diffs: click picks one,
+  Ctrl+click adds and removes, Ctrl+A takes all seven, press-and-drag sweeps
+  rows 0..3 and keeps them after the release.
+- Options check boxes toggle on screen (first tab, first box).
 - Duplicate address: the Add URL OK asks "already in the download list, add it
   again under a new name?", and a duplicate that is wanted gets "name (1).ext".
 - After Add URL OK the main window is shown and focused again.
+
+## Found and fixed this pass (2026-12-07, on a virtual display)
+
+- A click changed the state after the frame was painted, and nothing asked for
+  another frame, so a selected row stayed white until the idle tick (up to
+  900 ms) or the next mouse move. Fixed: any input now asks for one more
+  frame. This was the reason the earlier on-screen checks kept reading a stale
+  frame.
+- A drag sweep was thrown away by the click its own release produces: the
+  release selected only the row it ended on. Fixed and verified (rows 0..3
+  stay selected after the button comes up).
+- The sweep took its anchor from the previous click instead of the row the
+  button went down on. Fixed.
+- Ctrl+A did nothing when Ctrl was released inside the same frame; the check
+  read the current modifier state instead of the key event's own. Fixed, and
+  it now works with a plain `ctrl+a` tap.
+- Ctrl+click replaced the selection instead of adding: the sweep on the press
+  wiped it, and a fast click's release carried no modifier state. Fixed and
+  verified both ways (add and remove).
 
 ## Open, not done
 
@@ -38,6 +59,17 @@ file; a release only happens when the user says so.
   `%APPDATA%\Pakua\Pakua\data\extension` (no `com` level), written on
   the first normal launch. "Add to browser" (v0.1.3 and later) writes it,
   copies the path and opens the extensions page.
+
+- Scheduler: the two radio buttons (One-time downloading / Periodic
+  synchronization), the Daily check box and its day boxes, the date combo, the
+  time spinners, the "Shut down" combo and "Force processes to terminate" are
+  painted but have no hit targets, so clicking them does nothing. Verified by
+  click: the Periodic radio and Daily changed nothing on screen. Only the body
+  check boxes, the queue list, New/Delete, the two tabs and the five bottom
+  buttons take clicks.
+- `screens/01-main.png` is stale: Stop All is now enabled (black label) because
+  it is wired to A's manager, and the old shot has it disabled (grey). Refresh
+  the shots from the current build at the end of the pass.
 
 - Icons: he sent https://fonts.google.com/icons with no words - the toolbar
   and dialog glyphs should be Material Symbols / Material Icons instead of the

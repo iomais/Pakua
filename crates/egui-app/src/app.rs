@@ -252,6 +252,8 @@ pub struct Skin {
     sel_anchor: Option<usize>,
     /// a sweep is in progress
     drag_sel: bool,
+    /// the sweep has left the row it started on
+    drag_moved: bool,
     open_menu: Option<usize>,
     /// the open menu popup rect, so a press outside it can close the menu
     menu_popup: Option<egui::Rect>,
@@ -307,6 +309,7 @@ impl Skin {
             selected: Vec::new(),
             sel_anchor: None,
             drag_sel: false,
+            drag_moved: false,
             open_menu: opts.open_menu,
             menu_popup: None,
             show_tree: true,
@@ -415,21 +418,35 @@ impl Skin {
             }
             Hot::TreeClose => self.show_tree = false,
             Hot::Row(i) => {
-                let id = self.rows().get(i).map(|r| r.id);
-                let ctrl = ctx.input(|i| i.modifiers.command || i.modifiers.ctrl);
-                if ctrl {
-                    match self.selected.iter().position(|s| Some(*s) == id) {
-                        Some(at) => {
-                            self.selected.remove(at);
-                        }
-                        None => {
-                            if let Some(id) = id {
-                                self.selected.push(id);
+                // the release of a sweep is a click on the row it ended on:
+                // it must not throw away the rows the sweep just took
+                if !(self.drag_sel && self.drag_moved) {
+                    let id = self.rows().get(i).map(|r| r.id);
+                    // Ctrl comes from the click's own event as well: a quick
+                    // Ctrl+click puts the press and the release in one frame,
+                    // where the current modifier state is already back to none
+                    let ctrl = ctx.input(|i| {
+                        i.modifiers.ctrl
+                            || i.modifiers.command
+                            || i.events.iter().any(|e| {
+                                matches!(e, egui::Event::PointerButton { button: egui::PointerButton::Primary, pressed: false, modifiers, .. }
+                                    if modifiers.ctrl || modifiers.command)
+                            })
+                    });
+                    if ctrl {
+                        match self.selected.iter().position(|s| Some(*s) == id) {
+                            Some(at) => {
+                                self.selected.remove(at);
+                            }
+                            None => {
+                                if let Some(id) = id {
+                                    self.selected.push(id);
+                                }
                             }
                         }
+                    } else {
+                        self.selected = id.into_iter().collect();
                     }
-                } else {
-                    self.selected = id.into_iter().collect();
                 }
                 self.sel_anchor = Some(i);
             }
@@ -559,6 +576,13 @@ impl Skin {
         let ptr = ctx.input(|i| i.pointer.hover_pos());
         self.hot = ptr.and_then(|pp| self.hits.iter().rev().find(|(r, _)| r.contains(pp)).map(|(_, h)| *h));
         let clicked = ctx.input(|i| i.pointer.primary_clicked());
+        if std::env::var_os("PAKUA_DEBUG_CLICK").is_some() {
+            ctx.input(|i| {
+                for e in &i.events {
+                    eprintln!("[ev] {e:?}");
+                }
+            });
+        }
         // every change of what is under the pointer goes to the log: it is the
         // first thing to read when a click lands somewhere other than it looks
         let hover = self.hot.map(|h| format!("{h:?}")).unwrap_or_else(|| "none".to_string());
@@ -665,12 +689,22 @@ impl Skin {
                     Hot::Row(i) => Some(*i),
                     _ => None,
                 });
+            // a sweep starts on the row the button went down on, not on
+            // whatever row an earlier click left as the anchor. Ctrl+click
+            // adds and removes rows, so it never starts a sweep: the sweep
+            // would replace the selection the click is meant to add to.
             if pressed && over_row.is_some() {
-                self.drag_sel = true;
+                let ctrl = ctx.input(|i| i.modifiers.ctrl || i.modifiers.command);
+                self.drag_sel = !ctrl;
+                self.drag_moved = false;
+                self.sel_anchor = over_row;
             }
             if self.drag_sel {
                 if let Some(i) = over_row {
                     let a = self.sel_anchor.unwrap_or(i);
+                    if i != a {
+                        self.drag_moved = true;
+                    }
                     let (lo, hi) = if a <= i { (a, i) } else { (i, a) };
                     let rows = self.rows();
                     self.selected = rows.iter().skip(lo).take(hi - lo + 1).map(|r| r.id).collect();
@@ -680,8 +714,14 @@ impl Skin {
                 self.drag_sel = false;
             }
         }
-        // Ctrl+A takes the whole list
-        if ctx.input(|i| i.key_pressed(egui::Key::A) && (i.modifiers.command || i.modifiers.ctrl)) {
+        // Ctrl+A takes the whole list; the modifiers come from the key event
+        // itself, because a quick tap releases Ctrl inside the same frame
+        if ctx.input(|i| {
+            i.events.iter().any(|e| {
+                matches!(e, egui::Event::Key { key: egui::Key::A, pressed: true, modifiers, .. }
+                    if modifiers.ctrl || modifiers.command)
+            })
+        }) {
             self.selected = self.rows().iter().map(|r| r.id).collect();
         }
 
@@ -1659,6 +1699,12 @@ impl eframe::App for Skin {
         if self.opts.window == Win::Main {
             // the main window is the one B lets you resize by its border
             resize_behavior(ui, full);
+        }
+        // a click or a key changes what is painted, and the change is made
+        // after the paint: repaint once more at once, or the row stays white
+        // until the idle tick (up to 900 ms) or the next mouse move
+        if ctx.input(|i| !i.events.is_empty()) {
+            ctx.request_repaint();
         }
         self.render(&ctx, full, painter);
     }
