@@ -33,7 +33,10 @@ pub const TABS: [&str; 12] = [
 pub const DOWNLOADS: usize = 9;
 pub const GENERAL: usize = 6;
 pub const SAVE_TO: usize = 8;
+pub const PROXY: usize = 0;
+pub const FILETYPES: usize = 7;
 pub const SITES: usize = 1;
+pub const CONNECTION: usize = 10;
 pub const ACCOUNTS: usize = 2;
 pub const SOUNDS: usize = 3;
 pub const REGIONAL: usize = 4;
@@ -70,6 +73,13 @@ pub struct State {
     /// Sites Logins: the cookies radio (0 off, 1 from browser) and the browser
     pub sites_cookie: usize,
     pub sites_browser: usize,
+    /// Proxy / Socks: the top box, the four radios, the three protocol boxes,
+    /// the adapter combo and the PASV box
+    pub proxy_top: bool,
+    pub proxy_radio: usize,
+    pub proxy_proto: [bool; 3],
+    pub adapter: usize,
+    pub pasv: bool,
     pub arch_combo: usize,
     /// which combo on the page has its list open, if any
     pub combo_open: Option<usize>,
@@ -98,6 +108,11 @@ impl Default for State {
             acct: [true, false],
             sites_cookie: 0,
             sites_browser: 3,
+            proxy_top: true,
+            proxy_radio: 0,
+            proxy_proto: [false, false, false],
+            adapter: 0,
+            pasv: true,
             arch_combo: 0,
             combo_open: None,
         }
@@ -129,6 +144,13 @@ pub const ARCHIVE_DEST: [&str; 3] = [
 
 /// The browsers B lists, in B's order.
 pub const BROWSERS: [&str; 6] = ["Apple Safari", "Brave Browser", "Floorp", "Google Chrome", "Microsoft Edge", "Mozilla Firefox"];
+
+/// B's network adapter choices, in B's order.
+pub const ADAPTERS: [&str; 3] = ["Any (the system chooses)", "The adapter Windows prefers", "The adapter the download started on"];
+
+/// The extension list B shows on its File types page.
+pub const FILE_TYPES: &str = "00* 3DM 3DS 3GP 3MF 7Z AAB AAC AC3 ACE ADFDESIGN APHOTO AI AIF AIFF APE APK APKM APKS APPIMAGE APPX APPBUNDLE ARJ ARROW ARW ASF AU AVI AVRO AZW AZW3 BAK BAM BIN BLEND BZ BZ2 C4D CAB CAF CBR CBZ CCD CHD CKPT CPIO CR2 CR3 CRAM CSO DAE DB DAE DEB DIB DIC DIF DJV DJVU DNG DOC DOCX DOT DOTX DPR DSN DTD DTS DV DVR-MS DWG DXF EAR EML EPS EPUB EXE F4V FLA FLAC FLV FNT FON FONTS G3 GED GHO GIF GZ GZIP HDF HLP HTM HTML ICO IMG IMG ISO ISZ IT JAR JAVA JNLP JP2 JPE JPEG JPG JS JSE KAR KEXE KEY KEYCHAIN KML KMZ LIT LUA M3U M3U8 M4A M4B M4P M4R M4V MDB MID MIDI MKV MM MMF MOBI MOV MP2 MP3 MP4 MPA MPC MPE MPEG MPG MPG4 MPP MSI MSSTYLES MUI MUM NFO NSV NSA NWA OGG OGV OPUS OTG PAGES PDB PDF PFI PGN PHP PICT PK PASS PM PPS PPT PPTX PS PSB PSD PSPIMAGE QT QTL R01 RAR RAW RM RMVB RPM RSS RTF SAV SDF SDI SIT SITX SKIN SLDASM SLDPRT SND SPC SWF SYM TAR TAZ TGA TGZ THEME TIF TIFF TTC TTF TXT URL UUE VB VBD VBS VCD VHD VOB VSD VSS VST WAV WAX WBMP WDP WEBM WIM WMA WMF WMV WMZ WPC WPL WPS WS WF XBAP XIP XLS XLSX XPI XSN XZ Z Z01 ZIP ZIPX ZOO";
+pub const NO_AUTO_SITES: &str = "*.update.microsoft.com download.windowsupdate.com\n*.download.windowsupdate.com siteseal.thawte.com ecom.cimetz.com\n*.voice2page.com";
 
 /// B's General page rows, in B's order: (label, on, enabled).
 pub const GEN_CHECKS: [(&str, bool, bool); 7] = [
@@ -173,6 +195,8 @@ enum Glyph {
     Box,
     Speaker,
     Key,
+    Shield,
+    Doc,
 }
 
 fn head(ctx: &egui::Context, p: &Painter, page: &Rect, pal: &Palette, met: &Metrics, title: &str, glyph: Glyph) -> f32 {
@@ -218,6 +242,26 @@ fn head(ctx: &egui::Context, p: &Painter, page: &Rect, pal: &Palette, met: &Metr
                     prev = Some(pt);
                 }
             }
+        }
+        Glyph::Shield => {
+            let pts = vec![
+                Pos2::new(c.x, c.y - 11.0),
+                Pos2::new(c.x + 10.0, c.y - 7.0),
+                Pos2::new(c.x + 10.0, c.y + 2.0),
+                Pos2::new(c.x, c.y + 11.0),
+                Pos2::new(c.x - 10.0, c.y + 2.0),
+                Pos2::new(c.x - 10.0, c.y - 7.0),
+            ];
+            p.add(egui::Shape::convex_polygon(pts, pal.accent, Stroke::NONE));
+        }
+        Glyph::Doc => {
+            let r = Rect::from_center_size(Pos2::new(c.x - 2.0, c.y), Vec2::new(18.0, 22.0));
+            p.rect_stroke(r, CornerRadius::same(2), Stroke::new(1.6, pal.accent), StrokeKind::Inside);
+            p.line_segment([Pos2::new(r.right() - 6.0, r.top()), Pos2::new(r.right(), r.top() + 6.0)], Stroke::new(1.6, pal.accent));
+            p.line_segment([Pos2::new(r.right() - 6.0, r.top()), Pos2::new(r.right() - 6.0, r.top() + 6.0)], Stroke::new(1.6, pal.accent));
+            p.line_segment([Pos2::new(r.right() - 6.0, r.top() + 6.0), Pos2::new(r.right(), r.top() + 6.0)], Stroke::new(1.6, pal.accent));
+            p.line_segment([Pos2::new(r.center().x, r.center().y - 3.0), Pos2::new(r.center().x, r.center().y + 6.0)], Stroke::new(1.6, pal.accent));
+            p.line_segment([Pos2::new(r.center().x - 4.0, r.center().y + 2.0), Pos2::new(r.center().x + 4.0, r.center().y + 2.0)], Stroke::new(1.6, pal.accent));
         }
         Glyph::Globe | Glyph::Folder => {}
     }
@@ -340,6 +384,12 @@ pub fn paint(
     }
     if st.page == SAVE_TO {
         return page_save_to(ctx, p, &page, pal, met, st, hits);
+    }
+    if st.page == PROXY {
+        return page_proxy(ctx, p, &page, pal, met, st, hits);
+    }
+    if st.page == FILETYPES {
+        return page_filetypes(ctx, p, &page, pal, met, st, hits);
     }
     if st.page == SITES {
         return page_sites(ctx, p, &page, pal, met, st, hits);
@@ -528,6 +578,11 @@ pub enum Act {
     AcctCheck(usize),
     /// a radio on the Sites Logins page: 0 off, 1 from browser
     SitesRadio(usize),
+    /// Proxy / Socks: the top box, a radio, a protocol box, the PASV box
+    ProxyTop,
+    ProxyRadio(usize),
+    ProxyProto(usize),
+    ProxyPasv,
     /// a combo by its id, the entry picked, and a press that closes the list
     ComboOpen(usize),
     ComboPick(usize, usize),
@@ -1177,4 +1232,209 @@ fn page_sites(
 
     bottom_buttons(ctx, p, page, pal, met, &mut hits);
     hits
+}
+
+/// One etched separator across the page.
+fn sep(p: &Painter, page: &Rect, y: f32) {
+    p.line_segment([Pos2::new(page.left() + 22.0, y), Pos2::new(page.right() - 22.0, y)], Stroke::new(1.0, Color32::from_rgb(0xd0, 0xd0, 0xd0)));
+}
+
+/// B's Proxy / Socks page: "Proxy / socks configuration".
+fn page_proxy(
+    ctx: &egui::Context,
+    p: &Painter,
+    page: &Rect,
+    pal: &Palette,
+    met: &Metrics,
+    st: &State,
+    mut hits: Vec<(Rect, Act)>,
+) -> Vec<(Rect, Act)> {
+    let y0 = head(ctx, p, page, pal, met, "Proxy / socks configuration", Glyph::Shield);
+    let bx = page.left() + 22.0;
+    let inner = page.right() - 22.0;
+
+    let gs = Rect::from_min_size(Pos2::new(inner - 84.0, y0 - 6.0), Vec2::new(84.0, 21.0));
+    button(ctx, p, gs, "Get System", false, pal, met);
+    hits.push((gs, Act::Info("Get System: reads the proxy Windows is set to and fills the page in. Program A keeps its proxy in its own settings, so nothing was read yet.")));
+
+    let mut cy = y0 + 24.0;
+    // the top box, over two lines
+    let top_label = "Use proxy/socks from a browser's request if there are download errors / for the downloads intercepted from the browser";
+    let lines = wrap(ctx, top_label, met, inner - bx - 22.0);
+    let boxr = Rect::from_min_size(Pos2::new(bx, cy + 1.0), Vec2::splat(13.0));
+    checkbox(p, boxr, st.proxy_top, true, pal);
+    let mut ly = cy;
+    for line in &lines {
+        text_at(ctx, p, Pos2::new(bx + 22.0, ly), line, met.font_ui, pal.text, false);
+        ly += 15.0;
+    }
+    hits.push((Rect::from_min_size(Pos2::new(bx, cy - 2.0), Vec2::new(inner - bx, ly - cy + 2.0)), Act::ProxyTop));
+    cy = ly + 8.0;
+    sep(p, page, cy);
+    cy += 8.0;
+
+    // the four radios
+    let rows = ["No proxy/socks", "Use system settings", "Use automatic configuration script", "Manual proxy/socks configuration"];
+    for (i, label) in rows.iter().enumerate() {
+        crate::sched::radio(p, Rect::from_min_size(Pos2::new(bx, cy + 1.0), Vec2::splat(13.0)), st.proxy_radio == i, true, pal);
+        text_at(ctx, p, Pos2::new(bx + 22.0, cy), label, met.font_ui, pal.text, false);
+        hits.push((Rect::from_min_size(Pos2::new(bx, cy - 2.0), Vec2::new(inner - bx, 18.0)), Act::ProxyRadio(i)));
+        cy += 22.0;
+        if i == 2 {
+            let on = st.proxy_radio == 2;
+            let addr = Rect::from_min_size(Pos2::new(bx + 22.0, cy), Vec2::new(inner - (bx + 22.0), 21.0));
+            text_at(ctx, p, Pos2::new(addr.left() + 4.0, addr.center().y - 7.0), "Address", met.font_ui, if on { pal.text } else { pal.text_disabled }, false);
+            let f = Rect::from_min_max(Pos2::new(addr.left() + 70.0, addr.top()), addr.max);
+            field_like(p, f, pal);
+            cy += 27.0;
+        }
+        if i == 3 {
+            // the four manual fields
+            let on = st.proxy_radio == 3;
+            let labels = ["Proxy server address", "Port", "UserName", "Password"];
+            let widths = [140.0, 44.0, 86.0, 86.0];
+            let mut fx = bx + 22.0;
+            for (k, label) in labels.iter().enumerate() {
+                let w = widths[k];
+                text_at(ctx, p, Pos2::new(fx, cy), label, met.font_ui, if on { pal.text } else { pal.text_disabled }, false);
+                let f = Rect::from_min_size(Pos2::new(fx, cy + 16.0), Vec2::new(w, 21.0));
+                field_like(p, f, pal);
+                fx += w + 8.0;
+            }
+            cy += 44.0;
+            text_at(ctx, p, Pos2::new(bx + 22.0, cy), "Use this proxy for the following protocols:", met.font_ui, if on { pal.text } else { pal.text_disabled }, false);
+            cy += 20.0;
+            let mut px = bx + 22.0;
+            for (k, label) in ["http", "https", "ftp"].iter().enumerate() {
+                let boxr = Rect::from_min_size(Pos2::new(px, cy + 1.0), Vec2::splat(13.0));
+                checkbox(p, boxr, st.proxy_proto[k], on, pal);
+                text_at(ctx, p, Pos2::new(boxr.right() + 6.0, cy), label, met.font_ui, if on { pal.text } else { pal.text_disabled }, false);
+                if on {
+                    hits.push((Rect::from_min_size(Pos2::new(px - 2.0, cy - 2.0), Vec2::new(58.0, 18.0)), Act::ProxyProto(k)));
+                }
+                px += 62.0;
+            }
+            let adv = Rect::from_min_size(Pos2::new(inner - 110.0, cy - 2.0), Vec2::new(110.0, 21.0));
+            button_off(ctx, p, adv, "Advanced / Socks…", pal, met);
+            cy += 26.0;
+        }
+    }
+    cy += 2.0;
+    sep(p, page, cy);
+    cy += 10.0;
+
+    // the network adapter
+    text_at(ctx, p, Pos2::new(bx, cy + 4.0), "Network adapter:", met.font_ui, pal.text, false);
+    let combo = Rect::from_min_size(Pos2::new(bx + 96.0, cy), Vec2::new(200.0, 21.0));
+    dropdown(ctx, p, pal, met, &mut hits, page, combo, &ADAPTERS, st.adapter, 6, st.combo_open, true);
+    cy += 30.0;
+    text_at(ctx, p, Pos2::new(bx, cy), "Each connection takes the system's route.", met.font_ui, pal.text, false);
+    cy += 18.0;
+    sep(p, page, cy);
+    cy += 10.0;
+
+    let boxr = Rect::from_min_size(Pos2::new(bx, cy + 1.0), Vec2::splat(13.0));
+    checkbox(p, boxr, st.pasv, true, pal);
+    text_at(ctx, p, Pos2::new(bx + 22.0, cy), "Use FTP in PASV mode", met.font_ui, pal.text, false);
+    hits.push((Rect::from_min_size(Pos2::new(bx, cy - 2.0), Vec2::new(inner - bx, 18.0)), Act::ProxyPasv));
+
+    bottom_buttons(ctx, p, page, pal, met, &mut hits);
+    hits
+}
+
+/// A list box: white, ruled, with a scrollbar down its right edge.
+fn list_box(ctx: &egui::Context, p: &Painter, r: Rect, met: &Metrics, pal: &Palette, lines: &[String], scroll: bool) {
+    p.rect_filled(r, CornerRadius::ZERO, Color32::WHITE);
+    p.rect_stroke(r, CornerRadius::ZERO, Stroke::new(1.0, Color32::from_rgb(0xa0, 0xa0, 0xa0)), StrokeKind::Inside);
+    let mut y = r.top() + 4.0;
+    for line in lines {
+        if y + 13.0 > r.bottom() - 2.0 {
+            break;
+        }
+        text_at(ctx, p, Pos2::new(r.left() + 6.0, y), line, met.font_ui, pal.text, false);
+        y += 14.0;
+    }
+    if scroll {
+        let track = Rect::from_min_max(Pos2::new(r.right() - 14.0, r.top() + 2.0), Pos2::new(r.right() - 2.0, r.bottom() - 2.0));
+        p.rect_filled(track, CornerRadius::same(1), Color32::from_rgb(0xf0, 0xf0, 0xf0));
+        let thumb = Rect::from_min_size(track.min, Vec2::new(track.width(), track.height() * 0.55));
+        p.rect_filled(thumb, CornerRadius::same(1), Color32::from_rgb(0xcd, 0xcd, 0xcd));
+        crate::icons::split_arrow(p, Rect::from_min_size(Pos2::new(track.left(), track.top()), Vec2::new(10.0, 10.0)), pal.toolbar_arrow);
+    }
+}
+
+/// B's File types page: "Downloaded file types".
+fn page_filetypes(
+    ctx: &egui::Context,
+    p: &Painter,
+    page: &Rect,
+    pal: &Palette,
+    met: &Metrics,
+    st: &State,
+    mut hits: Vec<(Rect, Act)>,
+) -> Vec<(Rect, Act)> {
+    let _ = st;
+    let mut y = head(ctx, p, page, pal, met, "Downloaded file types", Glyph::Doc);
+    let bx = page.left() + 22.0;
+    let inner = page.right() - 22.0;
+
+    text_at(ctx, p, Pos2::new(bx, y), "Automatically start downloading the following file types:", met.font_ui, pal.text, false);
+    y += 18.0;
+    let types = list_box_lines(ctx, met, FILE_TYPES, inner - bx - 22.0);
+    let boxr = Rect::from_min_max(Pos2::new(bx, y), Pos2::new(inner, y + 92.0));
+    list_box(ctx, p, boxr, met, pal, &types, true);
+    y = boxr.bottom() + 6.0;
+    let d1 = Rect::from_min_size(Pos2::new(inner - 74.0, y), Vec2::new(74.0, 21.0));
+    button(ctx, p, d1, "Default", false, pal, met);
+    hits.push((d1, Act::Info("File types: puts back the list of types Program A starts on its own, which is the list shown.")));
+    y = d1.bottom() + 14.0;
+
+    text_at(ctx, p, Pos2::new(bx, y), "Don't start downloading automatically from the following sites:", met.font_ui, pal.text, false);
+    y += 18.0;
+    let sites: Vec<String> = NO_AUTO_SITES.split('\n').map(|s| s.to_string()).collect();
+    let sbox = Rect::from_min_max(Pos2::new(bx, y), Pos2::new(inner, y + 52.0));
+    list_box(ctx, p, sbox, met, pal, &sites, true);
+    y = sbox.bottom() + 6.0;
+    let d2 = Rect::from_min_size(Pos2::new(inner - 74.0, y), Vec2::new(74.0, 21.0));
+    button(ctx, p, d2, "Default", false, pal, met);
+    hits.push((d2, Act::Info("Sites: puts back the sites Program A will not start on its own, which are the three shown.")));
+    y = d2.bottom() + 6.0;
+    text_at(ctx, p, Pos2::new(bx, y), "(separate names by spaces)", met.font_ui, pal.text, false);
+    y += 22.0;
+
+    text_at(ctx, p, Pos2::new(bx, y), "Don't start downloading automatically from the following addresses:", met.font_ui, pal.text, false);
+    y += 18.0;
+    let e1 = Rect::from_min_size(Pos2::new(bx, y), Vec2::new(96.0, 21.0));
+    button(ctx, p, e1, "Edit list …", false, pal, met);
+    hits.push((e1, Act::Info("Addresses: Program A has no address list to edit yet.")));
+    y = e1.bottom() + 16.0;
+
+    let label = "Don't take files smaller than (KB, 0 = any size):";
+    text_at(ctx, p, Pos2::new(bx, y + 3.0), label, met.font_ui, pal.text, false);
+    let lw = galley(ctx, label, met.font_ui, false).size().x;
+    let f = Rect::from_min_size(Pos2::new(bx + lw + 10.0, y), Vec2::new(64.0, 21.0));
+    field_like(p, f, pal);
+    text_at(ctx, p, Pos2::new(f.left() + 6.0, f.center().y - 7.0), "0", met.font_ui, pal.text, false);
+
+    bottom_buttons(ctx, p, page, pal, met, &mut hits);
+    hits
+}
+
+/// The extension list, broken into the lines that fit the box.
+fn list_box_lines(ctx: &egui::Context, met: &Metrics, text: &str, max_w: f32) -> Vec<String> {
+    let mut out: Vec<String> = Vec::new();
+    let mut line = String::new();
+    for word in text.split(' ') {
+        let trial = if line.is_empty() { word.to_string() } else { format!("{line} {word}") };
+        if galley(ctx, &trial, met.font_ui, false).size().x <= max_w || line.is_empty() {
+            line = trial;
+        } else {
+            out.push(line.clone());
+            line = word.to_string();
+        }
+    }
+    if !line.is_empty() {
+        out.push(line);
+    }
+    out
 }

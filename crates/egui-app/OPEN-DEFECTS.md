@@ -77,7 +77,15 @@ greyed Edit/Remove, the "Cookies for video sites" group with its Off / From
 browser radios, the browser combo (Chrome, as in B), the Profile field and the
 grey note.
 
-Still to build: Proxy / Socks, Connection, Remote, File types.
+Proxy / Socks is built: the two-line top box, the four radios with the
+greyed Address / manual proxy fields, the protocol boxes and the greyed
+Advanced / Socks... button, the network adapter combo, and the PASV box.
+
+File types is built: the scrolling extension list with its Default button, the
+no-auto sites list with its Default button, the Edit list... button and the
+size field.
+
+Still to build: Connection, Remote.
 (Connection has no screenshot from him yet, so it waits.)
 
 Where A has nothing behind a control, the page says so instead of pretending:

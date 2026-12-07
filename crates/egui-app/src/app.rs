@@ -963,6 +963,14 @@ impl Skin {
                         crate::options::Act::Info(msg) => Skin::info_box("Pakua Download - Options", msg),
                         crate::options::Act::RegRadio(i) => st.reg_system = i == 0,
                         crate::options::Act::SitesRadio(i) => st.sites_cookie = i.min(1),
+                        crate::options::Act::ProxyTop => st.proxy_top = !st.proxy_top,
+                        crate::options::Act::ProxyRadio(i) => st.proxy_radio = i.min(3),
+                        crate::options::Act::ProxyProto(i) => {
+                            if let Some(v) = st.proxy_proto.get_mut(i) {
+                                *v = !*v;
+                            }
+                        }
+                        crate::options::Act::ProxyPasv => st.pasv = !st.pasv,
                         crate::options::Act::AcctCheck(i) => {
                             if let Some(v) = st.acct.get_mut(i) {
                                 *v = !*v;
@@ -990,6 +998,7 @@ impl Skin {
                                 }
                                 4 => st.arch_combo = i.min(crate::options::ARCHIVE_DEST.len() - 1),
                                 5 => st.sites_browser = i.min(crate::options::BROWSERS.len() - 1),
+                                6 => st.adapter = i.min(crate::options::ADAPTERS.len() - 1),
                                 _ => {}
                             }
                             st.combo_open = None;
