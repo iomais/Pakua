@@ -99,6 +99,7 @@ enum Hot {
     TreeClose,
     Row(usize),
     Header(usize),
+    CapBar,
     CapMin,
     CapMax,
     CapClose,
@@ -177,6 +178,66 @@ pub struct Options {
     pub dark: bool,
 }
 
+/// What a real Windows machine has to report back: the overlay and the log
+/// file carry the same numbers, because a release build has no console.
+struct Diag {
+    last_click: String,
+    last_hover: String,
+    last_did: String,
+    log_path: Option<PathBuf>,
+}
+
+impl Diag {
+    fn new() -> Self {
+        let path = diag_log_path();
+        // keep the file readable: one session per run, very old runs trimmed away
+        if let Ok(meta) = std::fs::metadata(&path) {
+            if meta.len() > 1_000_000 {
+                let _ = std::fs::remove_file(&path);
+            }
+        }
+        Diag {
+            last_click: "none".into(),
+            last_hover: "none".into(),
+            last_did: "nothing".into(),
+            log_path: Some(path),
+        }
+    }
+
+    fn write(&self, line: &str) {
+        use std::io::Write;
+        if let Some(p) = &self.log_path {
+            if let Ok(mut f) = std::fs::OpenOptions::new().create(true).append(true).open(p) {
+                let ts = std::time::SystemTime::now()
+                    .duration_since(std::time::UNIX_EPOCH)
+                    .map(|d| d.as_secs())
+                    .unwrap_or(0);
+                let _ = writeln!(f, "{ts} {line}");
+            }
+        }
+    }
+}
+
+/// Next to the exe when that folder is writable (a portable copy), otherwise
+/// the per-user data folder, otherwise the temp folder.
+fn diag_log_path() -> PathBuf {
+    let mut dirs: Vec<PathBuf> = Vec::new();
+    if let Some(d) = std::env::current_exe().ok().and_then(|p| p.parent().map(|d| d.to_path_buf())) {
+        dirs.push(d);
+    }
+    if let Ok(local) = std::env::var("LOCALAPPDATA") {
+        dirs.push(PathBuf::from(local).join("Pakua Download"));
+    }
+    dirs.push(std::env::temp_dir());
+    for d in dirs {
+        let p = d.join("pakua-diag.log");
+        if std::fs::OpenOptions::new().create(true).append(true).open(&p).is_ok() {
+            return p;
+        }
+    }
+    PathBuf::from("pakua-diag.log")
+}
+
 pub struct Skin {
     pal: Palette,
     met: Metrics,
@@ -201,6 +262,7 @@ pub struct Skin {
     sched_open: bool,
     last_cmd: Option<crate::commands::Cmd>,
     live: Option<crate::engine::EngineLink>,
+    diag: Diag,
 }
 
 impl Skin {
@@ -248,12 +310,17 @@ impl Skin {
             sched_open: false,
             last_cmd: None,
             live,
+            diag: Diag::new(),
             addurl: crate::addurl::AddUrl {
                 url: "https://releases.ubuntu.com/26.04/ubuntu-26.04-desktop-amd64.iso".into(),
                 ..Default::default()
             },
         };
         me.rebuild_tree();
+        // one line at startup: where the log is, and what scale the window took
+        let ppp = cc.egui_ctx.pixels_per_point();
+        let log = me.diag.log_path.as_ref().map(|p| p.display().to_string()).unwrap_or_default();
+        me.diag.write(&format!("start ppp={ppp:.3} log={log}"));
         me
     }
 
@@ -301,6 +368,7 @@ impl Skin {
     }
 
     fn activate(&mut self, hot: Hot, ctx: &egui::Context) {
+        self.diag.last_did = format!("{hot:?}");
         match hot {
             Hot::Menu(i) => {
                 self.open_menu = if self.open_menu == Some(i) { None } else { Some(i) };
@@ -338,6 +406,9 @@ impl Skin {
                 let col = COLS[i].0;
                 self.sort = if self.sort.0 == col { (col, !self.sort.1) } else { (col, true) };
             }
+            Hot::CapBar => {}
+            Hot::CapMin => ctx.send_viewport_cmd(egui::ViewportCommand::Minimized(true)),
+            Hot::CapMax => toggle_maximized(ctx),
             Hot::CapClose => ctx.send_viewport_cmd(egui::ViewportCommand::Close),
             _ => {}
         }
@@ -446,6 +517,14 @@ impl Skin {
         let ptr = ctx.input(|i| i.pointer.hover_pos());
         self.hot = ptr.and_then(|pp| self.hits.iter().find(|(r, _)| r.contains(pp)).map(|(_, h)| *h));
         let clicked = ctx.input(|i| i.pointer.primary_clicked());
+        // every change of what is under the pointer goes to the log: it is the
+        // first thing to read when a click lands somewhere other than it looks
+        let hover = self.hot.map(|h| format!("{h:?}")).unwrap_or_else(|| "none".to_string());
+        if hover != self.diag.last_hover {
+            self.diag.last_hover = hover.clone();
+            let line = self.diag_line(ctx, full, ptr);
+            self.diag.write(&format!("hover {hover} | {line}"));
+        }
         self.hits.clear();
 
         let cap = Rect::from_min_size(full.min, Vec2::new(full.width(), CAPTION_H));
@@ -489,8 +568,11 @@ impl Skin {
                     self.hot = Some(*h);
                 }
             }
+            self.diag.last_click = self.hot.map(|h| format!("{h:?}")).unwrap_or_else(|| "none".to_string());
+            let line = self.diag_line(ctx, full, ptr);
+            self.diag.write(&format!("click | {line}"));
             if std::env::var_os("PAKUA_DEBUG_CLICK").is_some() {
-                eprintln!("[dbg] ppp={} full={:?} ptr={:?} hot={:?}", ctx.pixels_per_point(), full, ptr, self.hot);
+                eprintln!("[dbg] {line}");
                 for (r, h) in &self.hits {
                     eprintln!("[dbg]   {h:?} {r:?}");
                 }
@@ -526,6 +608,9 @@ impl Skin {
             ctx.show_viewport_immediate(egui::ViewportId::from_hash_of("sched"), vb, |ui, _c| {
                 let r = ui.max_rect();
                 let p2 = ui.painter().clone();
+                let bar = Rect::from_min_size(r.min, Vec2::new(r.width(), crate::sched::CAPTION_H));
+                caption_behavior(ui, bar, true);
+                caption_act(ui.ctx(), bar);
                 let hits = crate::sched::paint(ui.ctx(), &p2, r, &pal, &met);
                 if ui.ctx().input(|i| i.key_pressed(egui::Key::Escape)) {
                     close = true;
@@ -556,6 +641,9 @@ impl Skin {
             ctx.show_viewport_immediate(egui::ViewportId::from_hash_of("options"), vb, |ui, _c| {
                 let r = ui.max_rect();
                 let p2 = ui.painter().clone();
+                let bar = Rect::from_min_size(r.min, Vec2::new(r.width(), crate::options::CAPTION_H));
+                caption_behavior(ui, bar, true);
+                caption_act(ui.ctx(), bar);
                 crate::options::paint(ui.ctx(), &p2, r, &pal, &met);
                 if ui.ctx().input(|i| i.key_pressed(egui::Key::Escape)) {
                     close = true;
@@ -584,6 +672,9 @@ impl Skin {
                 let c = ui.ctx().clone();
                 let r = ui.max_rect();
                 let p2 = ui.painter().clone();
+                let bar = Rect::from_min_size(r.min, Vec2::new(r.width(), crate::addurl::CAPTION_H));
+                caption_behavior(ui, bar, true);
+                caption_act(&c, bar);
                 let acts = crate::addurl::paint(&c, &p2, r, &st, &pal, &met);
 
                 // the address box is a real text field laid over the painted one
@@ -675,6 +766,9 @@ impl Skin {
                 ctx.show_viewport_immediate(egui::ViewportId::from_hash_of("progress"), vb, |ui, _class| {
                     let r = ui.max_rect();
                     let p2 = ui.painter().clone();
+                    let bar = Rect::from_min_size(r.min, Vec2::new(r.width(), crate::progress::CAPTION_H));
+                    caption_behavior(ui, bar, true);
+                    caption_act(ui.ctx(), bar);
                     crate::progress::paint(ui.ctx(), &p2, r, &rec, &store, &pal, &met);
                     if ui.ctx().input(|i| i.key_pressed(egui::Key::Escape)) {
                         close = true;
@@ -686,7 +780,43 @@ impl Skin {
             }
         }
 
+        // the diagnostic strip: only in a real window, never in a --shot
+        if self.opts.shot.is_none() {
+            self.paint_diag(ctx, &p, full, ptr);
+        }
+
         self.screenshot_tick(ctx);
+    }
+
+    /// The numbers the overlay shows and the log keeps, on one line.
+    fn diag_line(&self, ctx: &egui::Context, full: Rect, ptr: Option<Pos2>) -> String {
+        let ppp = ctx.pixels_per_point();
+        let (w, h) = (full.width(), full.height());
+        let ptr = match ptr {
+            Some(q) => format!("{:.0},{:.0}", q.x, q.y),
+            None => "none".to_string(),
+        };
+        format!(
+            "ppp={ppp:.3} win={w:.0}x{h:.0}pt {:.0}x{:.0}px ptr={ptr} hit={} did={}",
+            w * ppp,
+            h * ppp,
+            self.diag.last_click,
+            self.diag.last_did
+        )
+    }
+
+    /// A dark strip over the bottom-left of the window. A release build has no
+    /// console, so these numbers have to be on screen and in the log file.
+    fn paint_diag(&self, ctx: &egui::Context, p: &Painter, full: Rect, ptr: Option<Pos2>) {
+        let line = self.diag_line(ctx, full, ptr);
+        let g = galley(ctx, &line, 11.0, false);
+        let pad = 4.0;
+        let strip = Rect::from_min_size(
+            Pos2::new(full.left() + 6.0, full.bottom() - STATUSBAR_H - g.size().y - pad * 2.0 - 4.0),
+            Vec2::new(g.size().x + pad * 2.0, g.size().y + pad * 2.0),
+        );
+        p.rect_filled(strip, CornerRadius::same(2), Color32::from_black_alpha(175));
+        p.galley(Pos2::new(strip.left() + pad, strip.top() + pad), g, Color32::WHITE);
     }
 
     /// One frame in: ask egui for the painted pixels and write them.
@@ -706,7 +836,6 @@ impl Skin {
     }
 
     fn paint_caption(&mut self, ctx: &egui::Context, p: &Painter, r: Rect) {
-        let bw = 46.0;
         let hot = match self.hot {
             Some(Hot::CapMin) => Some(0usize),
             Some(Hot::CapMax) => Some(1),
@@ -714,9 +843,12 @@ impl Skin {
             _ => None,
         };
         paint_caption(ctx, p, r, "Pakua Download 1.0.14", &self.pal, &self.met, hot);
+        let btns = caption_buttons(r);
+        // the whole bar is a target: a press anywhere on it is a window drag,
+        // never a click that landed on nothing
+        self.hits.push((Rect::from_min_max(r.min, Pos2::new(btns[0].left(), r.bottom())), Hot::CapBar));
         for (i, h) in [Hot::CapMin, Hot::CapMax, Hot::CapClose].iter().enumerate() {
-            let br = Rect::from_min_size(Pos2::new(r.right() - bw * (3 - i) as f32, r.top()), Vec2::new(bw, r.height()));
-            self.hits.push((br, *h));
+            self.hits.push((btns[i], *h));
         }
     }
 
@@ -1023,6 +1155,8 @@ impl Skin {
     /// are recorded and shown in the status bar with A's callback name, so the
     /// wiring is visible instead of dead.
     fn dispatch(&mut self, cmd: crate::commands::Cmd, ctx: &egui::Context) {
+        self.diag.last_did = format!("cmd {cmd:?}");
+        self.diag.write(&format!("cmd {cmd:?}"));
         if std::env::var_os("PAKUA_DEBUG_CLICK").is_some() {
             eprintln!("[dbg] cmd {cmd:?}");
         }
@@ -1106,6 +1240,20 @@ impl eframe::App for Skin {
         let ctx = ui.ctx().clone();
         let painter = ui.painter().clone();
         let full = ui.max_rect();
+        // the painted title bar has to behave like one in this window too: a
+        // standalone dialog has no other place to get dragged from
+        let cap_h = match self.opts.window {
+            Win::AddUrl => crate::addurl::CAPTION_H,
+            Win::Options => crate::options::CAPTION_H,
+            Win::Scheduler => crate::sched::CAPTION_H,
+            Win::Progress => crate::progress::CAPTION_H,
+            Win::Main => CAPTION_H,
+        };
+        let bar = Rect::from_min_size(full.min, Vec2::new(full.width(), cap_h));
+        caption_behavior(ui, bar, self.opts.window == Win::Main);
+        if self.opts.window != Win::Main {
+            caption_act(&ctx, bar);
+        }
         self.render(&ctx, full, painter);
     }
 }
@@ -1297,4 +1445,57 @@ pub fn origin_note(store: &Store) -> String {
 
 pub fn align_top_left() -> Align2 {
     Align2::LEFT_TOP
+}
+
+/// The three caption buttons, left to right: minimize, maximize, close.
+pub fn caption_buttons(r: Rect) -> [Rect; 3] {
+    let bw = 46.0;
+    let mut out = [Rect::NOTHING; 3];
+    for (i, slot) in out.iter_mut().enumerate() {
+        *slot = Rect::from_min_size(Pos2::new(r.right() - bw * (3 - i) as f32, r.top()), Vec2::new(bw, r.height()));
+    }
+    out
+}
+
+/// What a hand-painted title bar owes the user: press and drag anywhere on it
+/// to move the window, double-click to maximize, and the plain arrow cursor.
+/// Called from inside the viewport's own `Ui`, so the commands land on it.
+pub fn caption_behavior(ui: &mut egui::Ui, bar: Rect, resizable: bool) {
+    let ctx = ui.ctx().clone();
+    let btns = caption_buttons(bar);
+    if let Some(p) = ctx.input(|i| i.pointer.hover_pos()) {
+        if bar.contains(p) {
+            ctx.set_cursor_icon(egui::CursorIcon::Default);
+        }
+    }
+    let drag = Rect::from_min_max(bar.min, Pos2::new(btns[0].left(), bar.bottom()));
+    let resp = ui.interact(drag, ui.id().with("pakua-caption"), egui::Sense::click_and_drag());
+    if resp.drag_started() {
+        ctx.send_viewport_cmd(egui::ViewportCommand::StartDrag);
+    }
+    if resizable && resp.double_clicked() {
+        toggle_maximized(&ctx);
+    }
+}
+
+/// A press on one of the three caption buttons, acting on THIS viewport.
+pub fn caption_act(ctx: &egui::Context, bar: Rect) {
+    if !ctx.input(|i| i.pointer.primary_clicked()) {
+        return;
+    }
+    let Some(p) = ctx.input(|i| i.pointer.interact_pos()) else { return };
+    let btns = caption_buttons(bar);
+    if btns[0].contains(p) {
+        ctx.send_viewport_cmd(egui::ViewportCommand::Minimized(true));
+    } else if btns[1].contains(p) {
+        toggle_maximized(ctx);
+    } else if btns[2].contains(p) {
+        ctx.send_viewport_cmd(egui::ViewportCommand::Close);
+    }
+}
+
+/// Maximize when the window is not maximized, restore it when it is.
+pub fn toggle_maximized(ctx: &egui::Context) {
+    let now = ctx.input(|i| i.viewport().maximized.unwrap_or(false));
+    ctx.send_viewport_cmd(egui::ViewportCommand::Maximized(!now));
 }

@@ -13,7 +13,7 @@ use egui::{Align2, Color32, CornerRadius, Painter, Pos2, Rect, Stroke, StrokeKin
 
 const W: f32 = 546.0;
 const H: f32 = 442.0;
-const CAPTION_H: f32 = 30.0;
+pub const CAPTION_H: f32 = 30.0;
 
 /// B's classic segment bar, row by row, top to bottom: (missing, done, start).
 const SEG_ROWS: [(u32, u32, u32); 13] = [

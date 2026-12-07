@@ -11,7 +11,7 @@ use egui::{Color32, CornerRadius, Painter, Pos2, Rect, Stroke, StrokeKind, Vec2}
 
 const W: f32 = 651.0;
 const H: f32 = 530.0;
-const CAPTION_H: f32 = 28.0;
+pub const CAPTION_H: f32 = 28.0;
 
 pub const QUEUES: [&str; 3] = ["Main download queue", "Synchronization queue", "Download limits"];
 const DAYS: [&str; 7] = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];

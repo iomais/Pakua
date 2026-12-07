@@ -6,6 +6,11 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
+    # a v* tag publishes a GitHub Release with the installer attached
+    tags: ['v*']
+
+permissions:
+  contents: write
 
 jobs:
   build:
@@ -39,3 +44,24 @@ jobs:
             target/release/pakua-egui.exe
             target/release/pakua-host.exe
             crates/egui-app/PakuaSetup.exe
+
+      # Tag builds land as a downloadable release: no files over chat.
+      - name: Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          name: Pakua Download ${{ github.ref_name }}
+          body: |
+            **Pakua Download ${{ github.ref_name }}** - Windows build, Program B's look on Program A's engine.
+
+            - `PakuaSetup.exe` - installer (app plus the browser helper)
+            - `pakua-egui.exe` - the app, to run without installing
+            - `pakua-host.exe` - the browser helper, next to the app
+
+            **العربية:** إصدار ${{ github.ref_name }} لويندوز. حمّل `PakuaSetup.exe` للتثبيت، أو `pakua-egui.exe` للتشغيل بدون تثبيت.
+          files: |
+            crates/egui-app/PakuaSetup.exe
+            target/release/pakua-egui.exe
+            target/release/pakua-host.exe
+          draft: false
+          prerelease: false

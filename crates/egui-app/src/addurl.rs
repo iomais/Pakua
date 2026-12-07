@@ -10,7 +10,7 @@ use egui::{Color32, CornerRadius, Painter, Pos2, Rect, Stroke, StrokeKind, Vec2}
 
 const W: f32 = 560.0;
 const H: f32 = 118.0;
-const CAPTION_H: f32 = 25.0;
+pub const CAPTION_H: f32 = 25.0;
 
 /// What the box holds (A's fields, as text until OK builds a `NewDownload`).
 #[derive(Clone, Debug, Default)]

@@ -11,7 +11,7 @@ use egui::{Color32, CornerRadius, Painter, Pos2, Rect, Stroke, StrokeKind, Vec2}
 
 const W: f32 = 523.0;
 const H: f32 = 584.0;
-const CAPTION_H: f32 = 28.0;
+pub const CAPTION_H: f32 = 28.0;
 
 /// B's tab rows, in B's order, with the page that is open.
 pub const TABS: [(&str, bool); 12] = [
