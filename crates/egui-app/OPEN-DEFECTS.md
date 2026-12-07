@@ -51,3 +51,13 @@ file; a release only happens when the user says so.
   toolbar, menus, dialog buttons and crosses, the queue and Scheduler buttons,
   the tree's category icons, the status chips, the progress window. Nothing
   hand-drawn or bespoke stays.
+
+## Pending branding (not started, not confirmed)
+
+- Name: the parent picked "Pakua" (Swahili for download) with an icon of a P
+  holding a download arrow. The user has NOT confirmed it. Nothing is renamed
+  until he does: a rename moves the exe, the installer, the window titles, the
+  GitHub repo and the extension folder path. If it is confirmed it comes as its
+  own task, and one decision comes with it: whether %APPDATA% moves to
+  Pakua\... or stays Pakua\Pakua so the existing install, its settings
+  and the loaded browser add-in keep working.
