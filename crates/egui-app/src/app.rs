@@ -288,6 +288,8 @@ pub struct Skin {
     hbar_drag: bool,
     /// Which tab the progress window shows (0 status, 1 speed, 2 completion).
     prog_tab: usize,
+    /// How far the progress window's connections table is scrolled, 0 to 1.
+    prog_scroll: f32,
     frames: u64,
     opts: Options,
     progress_open: Option<u64>,
@@ -346,6 +348,7 @@ impl Skin {
             hbar: None,
             hbar_drag: false,
             prog_tab: 0,
+            prog_scroll: 0.0,
             frames: 0,
             opts,
             progress_open: None,
@@ -590,7 +593,17 @@ impl Skin {
                 .or_else(|| self.store.records.first())
                 .cloned();
             if let Some(rec) = rec {
-                let _ = crate::progress::paint(ctx, &p, full, &rec, &self.store, &self.pal, &self.met, self.prog_tab);
+                let _ = crate::progress::paint(
+                    ctx,
+                    &p,
+                    full,
+                    &rec,
+                    &self.store,
+                    &self.pal,
+                    &self.met,
+                    self.prog_tab,
+                    self.prog_scroll,
+                );
             } else {
                 p.rect_filled(full, CornerRadius::ZERO, pal.window);
             }
@@ -1297,21 +1310,37 @@ impl Skin {
                     .with_title("Pakua");
                 let vb = centred_on_main(ctx, vb, [546.0, 442.0]);
                 let mut cur_tab = self.prog_tab;
+                let mut scroll = self.prog_scroll;
                 ctx.show_viewport_immediate(egui::ViewportId::from_hash_of("progress"), vb, |ui, _class| {
                     let r = ui.max_rect();
                     let p2 = ui.painter().clone();
                     let bar = Rect::from_min_size(r.min, Vec2::new(r.width(), crate::progress::CAPTION_H));
                     caption_behavior(ui, bar, true);
                     caption_act(ui.ctx(), bar);
-                    let acts = crate::progress::paint(ui.ctx(), &p2, r, &rec, &store, &pal, &met, cur_tab);
-                    // the tabs are real: a click on one switches the page
-                    if let Some(pos) = ui.ctx().input(|i| i.pointer.interact_pos()) {
-                        if ui.ctx().input(|i| i.pointer.primary_clicked()) {
-                            for (rect, idx) in &acts {
+                    let hits = crate::progress::paint(ui.ctx(), &p2, r, &rec, &store, &pal, &met, cur_tab, scroll);
+                    let (pos, clicked, down) = ui.ctx().input(|i| {
+                        (i.pointer.interact_pos(), i.pointer.primary_clicked(), i.pointer.primary_down())
+                    });
+                    let wheel = ui.ctx().input(|i| i.smooth_scroll_delta.y);
+                    if let Some(pos) = pos {
+                        // the tabs are real: a click on one switches the page
+                        if clicked {
+                            for (rect, idx) in &hits.tabs {
                                 if rect.contains(pos) && *idx != cur_tab {
                                     cur_tab = *idx;
                                     ui.ctx().request_repaint();
                                 }
+                            }
+                        }
+                        // the connections table turns: drag its bar, or wheel over it
+                        if hits.max_scroll > 0.0 {
+                            let travel = (hits.track.height() - hits.thumb_h).max(1.0);
+                            if down && hits.track.contains(pos) {
+                                scroll = ((pos.y - hits.track.top() - hits.thumb_h * 0.5) / travel).clamp(0.0, 1.0);
+                                ui.ctx().request_repaint();
+                            } else if wheel != 0.0 && hits.table.contains(pos) {
+                                scroll = (scroll - wheel / hits.max_scroll).clamp(0.0, 1.0);
+                                ui.ctx().request_repaint();
                             }
                         }
                     }
@@ -1322,6 +1351,7 @@ impl Skin {
                     }
                 });
                 self.prog_tab = cur_tab;
+                self.prog_scroll = scroll;
                 if close {
                     self.progress_open = None;
                 }

@@ -58,7 +58,18 @@ pub fn size() -> Vec2 {
     Vec2::new(W, H)
 }
 
-/// Paints the whole progress window into `r` (caption first).
+/// What the progress window's painting hands back to the click and drag code:
+/// the tab rectangles, the connections table, and the scroll bar's geometry.
+pub struct Hits {
+    pub tabs: Vec<(Rect, usize)>,
+    pub table: Rect,
+    pub track: Rect,
+    pub thumb_h: f32,
+    pub max_scroll: f32,
+}
+
+/// Paints the whole progress window into `r` (caption first). `conn_scroll` is
+/// the connections table's position, 0 at the top, 1 at the bottom.
 pub fn paint(
     ctx: &egui::Context,
     p: &Painter,
@@ -68,7 +79,8 @@ pub fn paint(
     pal: &Palette,
     met: &Metrics,
     cur_tab: usize,
-) -> Vec<(Rect, usize)> {
+    conn_scroll: f32,
+) -> Hits {
     let pct = rec.progress().unwrap_or(0.0) * 100.0;
     crate::app::paint_caption(ctx, p, Rect::from_min_size(r.min, Vec2::new(r.width(), CAPTION_H)), &format!("{}% {}", pct as u32, rec.file_name), pal, met, None);
 
@@ -78,13 +90,13 @@ pub fn paint(
     // ---- the tabs ----
     let tab_y = top + 12.0;
     let mut x = r.left() + 24.0;
-    let mut hits: Vec<(Rect, usize)> = Vec::new();
+    let mut tabs: Vec<(Rect, usize)> = Vec::new();
     for (i, name) in ["Download status", "Speed Limiter", "Options on completion"].iter().enumerate() {
         let g = galley(ctx, name, met.font_ui, false);
         let w = g.size().x + 18.0;
         let tab = Rect::from_min_size(Pos2::new(x, tab_y), Vec2::new(w, 20.0));
         let active = i == cur_tab;
-        hits.push((tab, i));
+        tabs.push((tab, i));
         p.rect_filled(tab, CornerRadius::ZERO, if active { Color32::WHITE } else { pal.subtle_hot });
         p.rect_stroke(tab, CornerRadius::ZERO, Stroke::new(1.0, Color32::from_rgb(0xdc, 0xdc, 0xdc)), StrokeKind::Inside);
         p.galley(Pos2::new(tab.center().x - g.size().x * 0.5, tab.center().y - g.size().y * 0.5), g, pal.text);
@@ -135,7 +147,13 @@ pub fn paint(
             };
             put(ctx, p, y, line, pal.text_disabled);
         }
-        return hits;
+        return Hits {
+            tabs,
+            table: Rect::NOTHING,
+            track: Rect::NOTHING,
+            thumb_h: 0.0,
+            max_scroll: 0.0,
+        };
     }
 
     // ---- the fields ----
@@ -256,11 +274,23 @@ pub fn paint(
         cx += cw;
     }
     let body_top = head.bottom() + 1.0;
+    let body_bottom = table.bottom() - 1.0;
+    let sb = Rect::from_min_max(
+        Pos2::new(table.right() - 13.0, body_top),
+        Pos2::new(table.right() - 1.0, body_bottom),
+    );
+    let row_h = 17.0;
+    let visible = (body_bottom - body_top).max(1.0);
+    let total = conns as f32 * row_h;
+    let max_scroll = (total - visible).max(0.0);
+    let scroll_px = conn_scroll.clamp(0.0, 1.0) * max_scroll;
+    let rows_clip = Rect::from_min_max(Pos2::new(table.left() + 1.0, body_top), Pos2::new(sb.left() - 1.0, body_bottom));
+    let body_painter = p.with_clip_rect(rows_clip);
     let per = rec.downloaded / conns.max(1) as u64;
     for c in 0..conns {
-        let y = body_top + c as f32 * 17.0;
-        if y + 17.0 > table.bottom() {
-            break;
+        let y = body_top - scroll_px + c as f32 * row_h;
+        if y + row_h < body_top || y > body_bottom {
+            continue;
         }
         // a little jitter, so the rows do not read as one number repeated
         let jitter = (c as u64 * 37 % 900) * 1024;
@@ -273,30 +303,48 @@ pub fn paint(
         ];
         for (i, v) in values.iter().enumerate() {
             let cw = if i == cols.len() - 1 { table.right() - 1.0 - x } else { cols[i].1 };
-            let cell = Rect::from_min_size(Pos2::new(x, y), Vec2::new(cw, 17.0));
-            p.with_clip_rect(cell).galley(
+            let cell = Rect::from_min_size(Pos2::new(x, y), Vec2::new(cw, row_h));
+            body_painter.with_clip_rect(cell).galley(
                 Pos2::new(cell.left() + 6.0, cell.center().y - 7.0),
                 galley(ctx, v, met.font_ui, false),
                 pal.text,
             );
             if i < cols.len() - 1 {
-                p.line_segment(
+                body_painter.line_segment(
                     [Pos2::new(cell.right(), cell.top()), Pos2::new(cell.right(), cell.bottom())],
                     Stroke::new(1.0, pal.list_grid),
                 );
             }
             x += cw;
         }
-        p.line_segment(
-            [Pos2::new(table.left() + 1.0, y + 17.0), Pos2::new(table.right() - 1.0, y + 17.0)],
+        body_painter.line_segment(
+            [Pos2::new(table.left() + 1.0, y + row_h), Pos2::new(sb.left() - 1.0, y + row_h)],
             Stroke::new(1.0, pal.list_grid),
         );
     }
-    // its scroll bar
-    let sb = Rect::from_min_max(Pos2::new(table.right() - 13.0, body_top), Pos2::new(table.right() - 1.0, table.bottom() - 1.0));
+    // its scroll bar: the thumb is as long as the part of the table you can see,
+    // and it sits where the table is scrolled to
     p.rect_filled(sb, CornerRadius::ZERO, Color32::from_rgb(0xf0, 0xf0, 0xf0));
-    let thumb = Rect::from_min_size(Pos2::new(sb.left() + 4.0, sb.top() + 4.0), Vec2::new(5.0, (sb.height() * 0.55).max(18.0)));
-    p.rect_filled(thumb, CornerRadius::same(2), Color32::from_rgb(0x9a, 0x9a, 0x9a));
+    p.line_segment(
+        [Pos2::new(sb.left(), sb.top()), Pos2::new(sb.left(), sb.bottom())],
+        Stroke::new(1.0, Color32::from_rgb(0xdc, 0xdc, 0xdc)),
+    );
+    let thumb_h = if max_scroll > 0.0 {
+        (visible / total * sb.height()).clamp(18.0, sb.height())
+    } else {
+        sb.height()
+    };
+    let thumb_y = sb.top() + (sb.height() - thumb_h) * conn_scroll.clamp(0.0, 1.0);
+    let thumb = Rect::from_min_size(Pos2::new(sb.left() + 4.0, thumb_y), Vec2::new(5.0, thumb_h));
+    p.rect_filled(
+        thumb,
+        CornerRadius::same(2),
+        if max_scroll > 0.0 {
+            Color32::from_rgb(0x8a, 0x8a, 0x8a)
+        } else {
+            Color32::from_rgb(0xc4, 0xc4, 0xc4)
+        },
+    );
     let _ = Align2::LEFT_TOP;
-    hits
+    Hits { tabs, table, track: sb, thumb_h, max_scroll }
 }
