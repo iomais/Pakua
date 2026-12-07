@@ -28,6 +28,8 @@ pub struct State {
     pub date_open: bool,
     /// the file "Open the following file when done" names
     pub open_file: String,
+    /// "Number of retries for each file if downloading failed"
+    pub retries: String,
     /// the power action, and whether its list is open
     pub shut: usize,
     pub shut_open: bool,
@@ -46,6 +48,7 @@ impl Default for State {
             date_day: 0,
             date_open: false,
             open_file: String::new(),
+            retries: String::from("10"),
             shut: 0,
             shut_open: false,
             checks: vec![false; 24],
@@ -66,7 +69,7 @@ pub fn paint(
     met: &Metrics,
     st: &State,
     queues: &[(u64, String, u32)],
-) -> Vec<(Rect, Act)> {
+) -> (Vec<(Rect, Act)>, Rect) {
     let o = Pos2::new(r.left(), r.top() + CAPTION_H);
     let at = |x: f32, y: f32| Pos2::new(o.x + x, o.y + y);
     let mut hits = Vec::new();
@@ -149,6 +152,7 @@ pub fn paint(
 
     let lx = body.left() + 8.0;
     let mut shut_combo = Rect::NOTHING;
+    let mut retries_box = Rect::NOTHING;
     let mut y = body.top() + 8.0;
     // the check boxes are numbered as they are drawn, which is the same order
     // every frame, so their state stays with them
@@ -231,7 +235,8 @@ pub fn paint(
     text_at(ctx, p, Pos2::new(lx + 20.0, y), "Number of retries for each file if downloading failed :", met.font_ui, pal.text, false);
     let retry = Rect::from_min_size(Pos2::new(body.left() + 356.0, y - 2.0), Vec2::new(30.0, 20.0));
     field(p, retry, pal);
-    text_at(ctx, p, Pos2::new(retry.left() + 8.0, y), "10", met.font_ui, pal.text_disabled, false);
+    retries_box = retry;
+    text_at(ctx, p, Pos2::new(retry.left() + 6.0, y), &st.retries, met.font_ui, pal.text, false);
     y += 22.0;
     etch(p, body.left() + 4.0, body.right() - 4.0, y);
     y += 6.0;
@@ -339,7 +344,7 @@ pub fn paint(
         hits.insert(0, (r, Act::DateClose));
     }
 
-    hits
+    (hits, retries_box)
 }
 
 /// The power actions the combo offers, the first being what the box shows.

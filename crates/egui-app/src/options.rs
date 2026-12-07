@@ -29,8 +29,10 @@ pub const TABS: [&str; 12] = [
     "Remote",
 ];
 
-/// The one page that is built: B's "Downloads" page.
+/// The one page that was built first: B's "Downloads" page.
 pub const DOWNLOADS: usize = 9;
+pub const GENERAL: usize = 6;
+pub const SAVE_TO: usize = 8;
 
 /// What the dialog keeps while it is open: the page, the boxes, the combo.
 #[derive(Clone)]
@@ -43,6 +45,16 @@ pub struct State {
     /// the duplicate-link list is open, and the entry the keys are on
     pub dup_open: bool,
     pub dup_hot: usize,
+    /// General: its seven check boxes and the browser list
+    pub gen: [bool; 7],
+    pub browsers: [bool; 6],
+    /// Save to: the category, the two folders and the two check boxes
+    pub category: usize,
+    pub dir: String,
+    pub temp_dir: String,
+    pub save_checks: [bool; 2],
+    /// which combo on the page has its list open, if any
+    pub combo_open: Option<usize>,
 }
 
 impl Default for State {
@@ -55,6 +67,13 @@ impl Default for State {
             dup: 0,
             dup_open: false,
             dup_hot: 0,
+            gen: [true, true, false, true, true, true, true],
+            browsers: [true, true, true, true, false, false],
+            category: 0,
+            dir: String::new(),
+            temp_dir: String::new(),
+            save_checks: [true, false],
+            combo_open: None,
         }
     }
 }
@@ -69,6 +88,20 @@ pub const DUPS: [&str; 4] = [
     "Automatically rename the new file",
     "Overwrite the existing file",
     "Do not download the file",
+];
+
+/// The browsers B lists, in B's order.
+pub const BROWSERS: [&str; 6] = ["Apple Safari", "Brave Browser", "Floorp", "Google Chrome", "Microsoft Edge", "Mozilla Firefox"];
+
+/// B's General page rows, in B's order: (label, on, enabled).
+pub const GEN_CHECKS: [(&str, bool, bool); 7] = [
+    ("Launch Pakua Download on startup", true, true),
+    ("Offer to download links copied to the clipboard", true, true),
+    ("Extend the availability of Manifest 2 Chrome extensions", false, false),
+    ("Use advanced browser integration", true, true),
+    ("Confirm before deleting downloads", true, true),
+    ("Minimize to the notification area", true, true),
+    ("Keep running when closing the window", true, true),
 ];
 
 /// Program A settings that belong on each tab, for the pages this build does
@@ -88,6 +121,47 @@ fn page_note(i: usize) -> &'static str {
         10 => "connections per download, downloads at once, speed limit, retries",
         _ => "no remote settings in Program A",
     }
+}
+
+/// B's categories, in B's order (A's built-in set, plus the ones A adds).
+pub const CATEGORIES: [&str; 6] = ["Compressed", "Documents", "Music", "Programs", "Video", "Images"];
+
+/// The page's head: a round glyph on the left, the title right-aligned in
+/// bold, and the rule under it that every B page carries.
+fn head(ctx: &egui::Context, p: &Painter, page: &Rect, pal: &Palette, met: &Metrics, title: &str, globe: bool) -> f32 {
+    let c = Pos2::new(page.left() + 34.0, page.top() + 32.0);
+    if globe {
+        p.circle_stroke(c, 11.0, Stroke::new(1.6, pal.accent));
+        p.line_segment([Pos2::new(c.x - 11.0, c.y), Pos2::new(c.x + 11.0, c.y)], Stroke::new(1.4, pal.accent));
+        let mut prev: Option<Pos2> = None;
+        for k in 0..=24 {
+            let t = k as f32 / 24.0 * std::f32::consts::TAU;
+            let pt = Pos2::new(c.x + 5.2 * t.sin(), c.y - 11.0 * t.cos());
+            if let Some(q) = prev {
+                p.line_segment([q, pt], Stroke::new(1.2, pal.accent));
+            }
+            prev = Some(pt);
+        }
+    } else {
+        // a folder
+        let body = Rect::from_min_size(Pos2::new(c.x - 11.0, c.y - 6.0), Vec2::new(22.0, 15.0));
+        p.rect_filled(Rect::from_min_size(Pos2::new(c.x - 11.0, c.y - 9.0), Vec2::new(9.0, 4.0)), CornerRadius::same(1), pal.accent);
+        p.rect_filled(body, CornerRadius::same(1), pal.accent);
+        p.line_segment([Pos2::new(body.left() + 2.0, body.top() + 5.0), Pos2::new(body.right() - 2.0, body.top() + 5.0)], Stroke::new(1.2, Color32::WHITE));
+    }
+    let g = galley(ctx, title, met.font_ui_bold, true);
+    p.galley(Pos2::new(page.right() - 22.0 - g.size().x, page.top() + 22.0), g, pal.text);
+    let ry = page.top() + 46.0;
+    p.line_segment([Pos2::new(page.left() + 22.0, ry), Pos2::new(page.right() - 22.0, ry)], Stroke::new(1.0, Color32::from_rgb(0xd0, 0xd0, 0xd0)));
+    ry + 10.0
+}
+
+/// A greyed button: painted, but it takes no click.
+fn button_off(ctx: &egui::Context, p: &Painter, r: Rect, label: &str, pal: &Palette, met: &Metrics) {
+    p.rect_filled(r, CornerRadius::same(3), pal.button);
+    p.rect_stroke(r, CornerRadius::same(3), Stroke::new(1.0, Color32::from_rgb(0xc8, 0xc8, 0xc8)), StrokeKind::Inside);
+    let g = galley(ctx, label, met.font_ui, false);
+    p.galley(Pos2::new(r.center().x - g.size().x * 0.5, r.center().y - g.size().y * 0.5), g, pal.text_disabled);
 }
 
 /// One check box row on the page.
@@ -169,6 +243,12 @@ pub fn paint(
     p.rect_filled(page, CornerRadius::same(6), Color32::WHITE);
     p.rect_stroke(page, CornerRadius::same(6), Stroke::new(1.0, Color32::from_rgb(0xd6, 0xd6, 0xd6)), StrokeKind::Inside);
 
+    if st.page == GENERAL {
+        return page_general(ctx, p, &page, pal, met, st, hits);
+    }
+    if st.page == SAVE_TO {
+        return page_save_to(ctx, p, &page, pal, met, st, hits);
+    }
     if st.page != DOWNLOADS {
         // the tab switches, and says plainly what is behind it: a page this
         // build does not draw yet, and the Program A settings that belong on it
@@ -201,20 +281,26 @@ pub fn paint(
         return hits;
     }
 
-    // the page's header: a round glyph and the page's title
-    let c = Pos2::new(page.left() + 34.0, page.top() + 34.0);
-    p.circle_stroke(c, 13.0, Stroke::new(2.0, pal.accent));
-    p.line_segment([Pos2::new(c.x, c.y - 6.0), Pos2::new(c.x, c.y + 5.0)], Stroke::new(2.0, pal.accent));
+    // the page's head, the same one every B page wears: a glyph on the left,
+    // the title right-aligned in bold, the rule under it
+    let c = Pos2::new(page.left() + 34.0, page.top() + 32.0);
+    p.circle_stroke(c, 12.0, Stroke::new(1.8, pal.accent));
+    p.line_segment([Pos2::new(c.x, c.y - 6.0), Pos2::new(c.x, c.y + 4.0)], Stroke::new(1.8, pal.accent));
     p.add(egui::Shape::convex_polygon(
         vec![
-            Pos2::new(c.x - 4.5, c.y + 1.0),
-            Pos2::new(c.x + 4.5, c.y + 1.0),
-            Pos2::new(c.x, c.y + 7.0),
+            Pos2::new(c.x - 4.5, c.y + 0.5),
+            Pos2::new(c.x + 4.5, c.y + 0.5),
+            Pos2::new(c.x, c.y + 6.5),
         ],
         pal.accent,
         Stroke::NONE,
     ));
-    text_at(ctx, p, Pos2::new(page.left() + 56.0, page.top() + 26.0), "Default download settings", met.font_ui_bold, pal.text, true);
+    let tg = galley(ctx, "Default download settings", met.font_ui_bold, true);
+    p.galley(Pos2::new(page.right() - 22.0 - tg.size().x, page.top() + 22.0), tg, pal.text);
+    p.line_segment(
+        [Pos2::new(page.left() + 22.0, page.top() + 46.0), Pos2::new(page.right() - 22.0, page.top() + 46.0)],
+        Stroke::new(1.0, Color32::from_rgb(0xd0, 0xd0, 0xd0)),
+    );
 
     // Customize … [Edit…]
     let customize = "Customize \"Download progress\" dialog";
@@ -313,6 +399,18 @@ pub fn paint(
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Act {
+    /// a check box on the General page, by its row
+    GenCheck(usize),
+    /// a browser in the General page's list
+    BrowserCheck(usize),
+    /// a check box on the Save to page
+    SaveCheck(usize),
+    /// the Save to page's category combo, its list, and a press that closes it
+    CategoryCombo,
+    CategoryPick(usize),
+    CategoryClose,
+    /// a button that answers with what it would do
+    Info(&'static str),
     Tab(usize),
     Check(usize),
     EditProgress,
@@ -369,4 +467,213 @@ fn button(ctx: &egui::Context, p: &Painter, r: Rect, label: &str, default: bool,
 fn etch(p: &Painter, x0: f32, x1: f32, y: f32) {
     p.line_segment([Pos2::new(x0, y), Pos2::new(x1, y)], Stroke::new(1.0, Color32::from_rgb(0xa0, 0xa0, 0xa0)));
     p.line_segment([Pos2::new(x0, y + 1.0), Pos2::new(x1, y + 1.0)], Stroke::new(1.0, Color32::WHITE));
+}
+
+/// B's General page: "Browser/System Integration".
+fn page_general(
+    ctx: &egui::Context,
+    p: &Painter,
+    page: &Rect,
+    pal: &Palette,
+    met: &Metrics,
+    st: &State,
+    mut hits: Vec<(Rect, Act)>,
+) -> Vec<(Rect, Act)> {
+    let mut y = head(ctx, p, page, pal, met, "Browser/System Integration", true);
+    let bx = page.left() + 22.0;
+    let row_w = page.width() - 44.0;
+    for (i, (label, _on, enabled)) in GEN_CHECKS.iter().enumerate() {
+        let boxr = Rect::from_min_size(Pos2::new(bx, y + 1.0), Vec2::splat(13.0));
+        let on = st.gen.get(i).copied().unwrap_or(*_on);
+        checkbox(p, boxr, on, *enabled, pal);
+        text_at(ctx, p, Pos2::new(bx + 20.0, y), label, met.font_ui, if *enabled { pal.text } else { pal.text_disabled }, false);
+        hits.push((Rect::from_min_size(Pos2::new(bx, y - 2.0), Vec2::new(row_w, 18.0)), Act::GenCheck(i)));
+        y += 19.0;
+    }
+
+    // "Capture downloads from the following browsers:" and its list
+    y += 12.0;
+    let grp = Rect::from_min_max(Pos2::new(bx, y), Pos2::new(page.right() - 22.0, y + 106.0));
+    p.rect_stroke(grp, CornerRadius::ZERO, Stroke::new(1.0, Color32::from_rgb(0xd0, 0xd0, 0xd0)), StrokeKind::Inside);
+    let gl = galley(ctx, "Capture downloads from the following browsers:", met.font_ui, false);
+    p.rect_filled(Rect::from_min_size(Pos2::new(grp.left() + 6.0, grp.top() - 7.0), Vec2::new(gl.size().x + 4.0, 13.0)), CornerRadius::ZERO, Color32::WHITE);
+    text_at(ctx, p, Pos2::new(grp.left() + 8.0, grp.top() - 8.0), "Capture downloads from the following browsers:", met.font_ui, pal.text, false);
+    let list = Rect::from_min_max(Pos2::new(grp.left() + 8.0, grp.top() + 8.0), Pos2::new(grp.right() - 8.0, grp.bottom() - 8.0));
+    p.rect_filled(list, CornerRadius::ZERO, Color32::WHITE);
+    p.rect_stroke(list, CornerRadius::ZERO, Stroke::new(1.0, Color32::from_rgb(0xc8, 0xc8, 0xc8)), StrokeKind::Inside);
+    let mut ly = list.top() + 2.0;
+    for (i, name) in BROWSERS.iter().enumerate() {
+        let boxr = Rect::from_min_size(Pos2::new(list.left() + 4.0, ly + 1.0), Vec2::splat(12.0));
+        checkbox(p, boxr, st.browsers.get(i).copied().unwrap_or(true), true, pal);
+        text_at(ctx, p, Pos2::new(list.left() + 22.0, ly), name, met.font_ui, pal.text, false);
+        hits.push((Rect::from_min_size(Pos2::new(list.left() + 2.0, ly - 1.0), Vec2::new(list.width() - 4.0, 15.0)), Act::BrowserCheck(i)));
+        ly += 15.0;
+    }
+
+    y = grp.bottom() + 8.0;
+    let test = Rect::from_min_size(Pos2::new(bx, y), Vec2::new(150.0, 21.0));
+    button(ctx, p, test, "Test browser integration…", false, pal, met);
+    hits.push((test, Act::Info("Test browser integration: opens a page that reports whether the add-in answers.")));
+    let add = Rect::from_min_size(Pos2::new(page.right() - 22.0 - 100.0, y), Vec2::new(100.0, 21.0));
+    button_off(ctx, p, add, "Add browser…", pal, met);
+
+    y += 30.0;
+    let rows: [(&str, &str, bool); 3] = [
+        ("Customize keys to prevent or force downloading", "Keys…", true),
+        ("Customize Pakua menu items in the browser context menu", "Edit…", false),
+        ("Customize Pakua Download panels in browsers", "Edit…", true),
+    ];
+    for (label, btn, live) in rows.iter() {
+        text_at(ctx, p, Pos2::new(bx, y), label, met.font_ui, if *live { pal.text } else { pal.text_disabled }, false);
+        let b = Rect::from_min_size(Pos2::new(page.right() - 22.0 - 60.0, y - 2.0), Vec2::new(60.0, 21.0));
+        if *live {
+            button(ctx, p, b, btn, false, pal, met);
+            hits.push((b, Act::Info("This row is not wired to a setting in Program A yet.")));
+        } else {
+            button_off(ctx, p, b, btn, pal, met);
+        }
+        y += 26.0;
+    }
+
+    bottom_buttons(ctx, p, page, pal, met, &mut hits);
+    hits
+}
+
+/// B's Save to page: "Categories, file types, folders".
+fn page_save_to(
+    ctx: &egui::Context,
+    p: &Painter,
+    page: &Rect,
+    pal: &Palette,
+    met: &Metrics,
+    st: &State,
+    mut hits: Vec<(Rect, Act)>,
+) -> Vec<(Rect, Act)> {
+    let mut y = head(ctx, p, page, pal, met, "Categories, file types, folders", false);
+    let bx = page.left() + 22.0;
+    let inner = page.right() - 22.0;
+    let cat = CATEGORIES[st.category.min(CATEGORIES.len() - 1)];
+
+    // the Save To… group
+    let grp = Rect::from_min_max(Pos2::new(bx, y), Pos2::new(inner, y + 168.0));
+    p.rect_stroke(grp, CornerRadius::ZERO, Stroke::new(1.0, Color32::from_rgb(0xd0, 0xd0, 0xd0)), StrokeKind::Inside);
+    let gl = galley(ctx, "Save To…", met.font_ui, false);
+    p.rect_filled(Rect::from_min_size(Pos2::new(grp.left() + 6.0, grp.top() - 7.0), Vec2::new(gl.size().x + 4.0, 13.0)), CornerRadius::ZERO, Color32::WHITE);
+    text_at(ctx, p, Pos2::new(grp.left() + 8.0, grp.top() - 8.0), "Save To…", met.font_ui, pal.text, false);
+
+    let mut gy = grp.top() + 10.0;
+    let new_b = Rect::from_min_size(Pos2::new(grp.right() - 12.0 - 60.0, gy), Vec2::new(60.0, 21.0));
+    let edit_b = Rect::from_min_size(Pos2::new(grp.right() - 12.0 - 60.0, gy + 24.0), Vec2::new(60.0, 21.0));
+    text_at(ctx, p, Pos2::new(grp.left() + 10.0, gy + 3.0), "Category", met.font_ui, pal.text, false);
+    let combo = Rect::from_min_size(Pos2::new(grp.left() + 10.0, gy + 18.0), Vec2::new(180.0, 21.0));
+    field_like(p, combo, pal);
+    text_at(ctx, p, Pos2::new(combo.left() + 6.0, combo.center().y - 7.0), cat, met.font_ui, pal.text, false);
+    crate::icons::split_arrow(p, Rect::from_min_size(Pos2::new(combo.right() - 18.0, combo.center().y - 6.0), Vec2::new(12.0, 12.0)), pal.toolbar_arrow);
+    hits.push((combo, Act::CategoryCombo));
+    if st.combo_open == Some(0) {
+        let eh = 18.0;
+        let h = eh * CATEGORIES.len() as f32 + 2.0;
+        let top = if combo.bottom() + h <= page.bottom() - 40.0 { combo.bottom() } else { combo.top() - h };
+        let list = Rect::from_min_size(Pos2::new(combo.left(), top), Vec2::new(combo.width(), h));
+        p.rect_filled(list, CornerRadius::ZERO, pal.menu);
+        p.rect_stroke(list, CornerRadius::ZERO, Stroke::new(1.0, pal.menu_border), StrokeKind::Inside);
+        for (i, name) in CATEGORIES.iter().enumerate() {
+            let row = Rect::from_min_size(Pos2::new(list.left() + 1.0, list.top() + 1.0 + eh * i as f32), Vec2::new(list.width() - 2.0, eh));
+            if i == st.category {
+                p.rect_filled(row, CornerRadius::ZERO, pal.menu_hot);
+            }
+            text_at(ctx, p, Pos2::new(row.left() + 6.0, row.center().y - 7.0), name, met.font_ui, pal.text, false);
+            hits.push((row, Act::CategoryPick(i)));
+        }
+        hits.insert(0, (*page, Act::CategoryClose));
+    }
+    button(ctx, p, new_b, "New", false, pal, met);
+    hits.push((new_b, Act::Info("New category: Program A's categories are fixed; this needs a category store first.")));
+    button(ctx, p, edit_b, "Edit…", false, pal, met);
+    hits.push((edit_b, Act::Info("Edit category: not wired to a setting in Program A yet.")));
+
+    gy += 46.0;
+    text_at(ctx, p, Pos2::new(grp.left() + 10.0, gy), &format!("Automatically put in \"{cat}\" category the following file types:"), met.font_ui, pal.text, false);
+    gy += 18.0;
+    let types = Rect::from_min_size(Pos2::new(grp.left() + 10.0, gy), Vec2::new(grp.width() - 20.0, 21.0));
+    field_like(p, types, pal);
+    text_at(ctx, p, Pos2::new(types.left() + 6.0, types.center().y - 7.0), "The file types that are not listed in any other category", met.font_ui, pal.text_disabled, false);
+    gy += 30.0;
+    text_at(ctx, p, Pos2::new(grp.left() + 10.0, gy), &format!("Default download directory for \"{cat}\" category"), met.font_ui, pal.text, false);
+    gy += 18.0;
+    let browse = Rect::from_min_size(Pos2::new(grp.right() - 12.0 - 70.0, gy), Vec2::new(70.0, 21.0));
+    let dir = Rect::from_min_size(Pos2::new(grp.left() + 10.0, gy), Vec2::new(grp.width() - 20.0 - 78.0, 21.0));
+    field_like(p, dir, pal);
+    let dir_text = if st.dir.is_empty() { default_dir_text() } else { st.dir.clone() };
+    text_at(ctx, p, Pos2::new(dir.left() + 6.0, dir.center().y - 7.0), &dir_text, met.font_ui, pal.text, false);
+    hits.push((dir, Act::Info("The download folder is Program A's own; Browse needs A's folder picker.")));
+    button(ctx, p, browse, "Browse", false, pal, met);
+    hits.push((browse, Act::Info("Browse for the download folder: not wired to Program A yet.")));
+    gy += 26.0;
+    let c1 = Rect::from_min_size(Pos2::new(grp.left() + 10.0, gy + 1.0), Vec2::splat(13.0));
+    checkbox(p, c1, st.save_checks[0], true, pal);
+    text_at(ctx, p, Pos2::new(c1.right() + 8.0, gy), &format!("Change folder for \"{cat}\" category on last selected"), met.font_ui, pal.text, false);
+    hits.push((Rect::from_min_size(Pos2::new(c1.left(), gy - 2.0), Vec2::new(grp.width() - 20.0, 18.0)), Act::SaveCheck(0)));
+
+    y = grp.bottom() + 10.0;
+    let c2 = Rect::from_min_size(Pos2::new(bx, y + 1.0), Vec2::splat(13.0));
+    checkbox(p, c2, st.save_checks[1], true, pal);
+    text_at(ctx, p, Pos2::new(c2.right() + 8.0, y), "Set file creation date as provided by the server", met.font_ui, pal.text, false);
+    hits.push((Rect::from_min_size(Pos2::new(bx, y - 2.0), Vec2::new(page.width() - 44.0, 18.0)), Act::SaveCheck(1)));
+
+    y += 26.0;
+    text_at(ctx, p, Pos2::new(bx, y), "Temporary directory", met.font_ui, pal.text, false);
+    y += 18.0;
+    let tb = Rect::from_min_size(Pos2::new(inner - 70.0, y), Vec2::new(70.0, 21.0));
+    let temp = Rect::from_min_size(Pos2::new(bx, y), Vec2::new(page.width() - 44.0 - 78.0, 21.0));
+    field_like(p, temp, pal);
+    let temp_text = if st.temp_dir.is_empty() { "Not used: file parts are written next to the file".to_string() } else { st.temp_dir.clone() };
+    text_at(ctx, p, Pos2::new(temp.left() + 6.0, temp.center().y - 7.0), &temp_text, met.font_ui, pal.text_disabled, false);
+    button_off(ctx, p, tb, "Browse", pal, met);
+    y += 28.0;
+    let note = "Pakua Download writes every connection straight into the final file (a sparse part file next to it), so no temporary directory and no assembling step are needed.";
+    for (k, line) in wrap(ctx, note, met, page.width() - 44.0).iter().enumerate() {
+        text_at(ctx, p, Pos2::new(bx, y + k as f32 * 15.0), line, met.font_ui, pal.muted, false);
+    }
+
+    bottom_buttons(ctx, p, page, pal, met, &mut hits);
+    hits
+}
+
+/// OK and Help, at the bottom right of the page, as every B page has them.
+fn bottom_buttons(ctx: &egui::Context, p: &Painter, page: &Rect, pal: &Palette, met: &Metrics, hits: &mut Vec<(Rect, Act)>) {
+    let y = page.bottom() - 32.0;
+    let help = Rect::from_min_size(Pos2::new(page.right() - 22.0 - 50.0, y), Vec2::new(50.0, 22.0));
+    let ok = Rect::from_min_size(Pos2::new(help.left() - 8.0 - 50.0, y), Vec2::new(50.0, 22.0));
+    button(ctx, p, ok, "OK", true, pal, met);
+    hits.push((ok, Act::Ok));
+    button(ctx, p, help, "Help", false, pal, met);
+    hits.push((help, Act::Help));
+}
+
+/// The folder A uses when it has no other answer: the user's Downloads folder.
+fn default_dir_text() -> String {
+    if let Some(home) = std::env::var_os("USERPROFILE").or_else(|| std::env::var_os("HOME")) {
+        return format!("{}{}Downloads\\", std::path::PathBuf::from(home).display(), std::path::MAIN_SEPARATOR);
+    }
+    String::from("Downloads")
+}
+
+/// Splits a sentence into the lines that fit `max_w`.
+fn wrap(ctx: &egui::Context, text: &str, met: &Metrics, max_w: f32) -> Vec<String> {
+    let mut out: Vec<String> = Vec::new();
+    let mut line = String::new();
+    for word in text.split(' ') {
+        let trial = if line.is_empty() { word.to_string() } else { format!("{line} {word}") };
+        if galley(ctx, &trial, met.font_ui, false).size().x <= max_w || line.is_empty() {
+            line = trial;
+        } else {
+            out.push(line.clone());
+            line = word.to_string();
+        }
+    }
+    if !line.is_empty() {
+        out.push(line);
+    }
+    out
 }

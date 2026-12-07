@@ -56,6 +56,20 @@ file; a release only happens when the user says so.
   wiped it, and a fast click's release carried no modifier state. Fixed and
   verified both ways (add and remove).
 
+## Options pages: three built, eight waiting
+
+Built to B's screenshots, in B's page frame (round glyph left, bold title
+right-aligned, rule under it): General "Browser/System Integration", Downloads
+"Default download settings", Save to "Categories, file types, folders".
+Check boxes, the category combo and every page's OK/Help answer.
+
+Waiting on his pick for the rest: Proxy / Socks, Sites Logins, Accounts,
+Sounds, Regional, Archives, Connection, Remote.
+
+Where A has nothing behind a control, the page says so instead of pretending:
+New/Edit category, Browse for the download folder, the Keys…/Edit… rows and
+Test browser integration answer with a line naming what is missing.
+
 ## Open, not done
 
 - Add URL -> OK sometimes does not start a download. Not reproduced yet; the
@@ -82,8 +96,9 @@ file; a release only happens when the user says so.
   the first normal launch. "Add to browser" (v0.1.3 and later) writes it,
   copies the path and opens the extensions page.
 
-- Scheduler, still dead: the retries field. It has no hit target, so a click
-  does nothing. The radios, the check boxes
+- Scheduler: no dead controls left. The retries field is a real text box now
+  (typed into, the check box on its row still toggles from the label), verified
+  on screen. The radios, the check boxes
   (including Daily and the seven day boxes), the queue list, New/Delete, both
   tabs and the five bottom buttons all take clicks now.
 - `screens/01-main.png` is stale: Stop All is now enabled (black label) because

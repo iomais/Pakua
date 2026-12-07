@@ -761,7 +761,7 @@ impl Skin {
                         caption_command(ui.ctx(), which);
                     }
                 }
-                let hits = crate::sched::paint(ui.ctx(), &p2, r, &pal, &met, &st, &queues);
+                let (hits, retries_box) = crate::sched::paint(ui.ctx(), &p2, r, &pal, &met, &st, &queues);
                 let c = ui.ctx().clone();
                 if c.input(|i| i.key_pressed(egui::Key::Escape)) || c.input(|i| i.viewport().close_requested()) {
                     close = true;
@@ -809,6 +809,18 @@ impl Skin {
                         crate::sched::Act::Close => close = true,
                         other => done = Some(*other),
                     }
+                }
+                // the retries field is a real text box, and it is put last so
+                // it takes the click before the check box row under it
+                // the retries field is a real text box, typed into the way B's is
+                if !retries_box.is_negative() {
+                    ui.put(
+                        retries_box.shrink(2.0),
+                        egui::TextEdit::singleline(&mut st.retries)
+                            .frame(egui::Frame::NONE)
+                            .margin(egui::Margin::ZERO)
+                            .font(egui::FontId::proportional(met.font_ui)),
+                    );
                 }
             });
             self.sched_state = st;
@@ -925,6 +937,30 @@ impl Skin {
                         }
                         crate::options::Act::DupClose => st.dup_open = false,
                         crate::options::Act::UserAgent => st.ua_auto = !st.ua_auto,
+                        crate::options::Act::GenCheck(i) => {
+                            if let Some(v) = st.gen.get_mut(i) {
+                                *v = !*v;
+                            }
+                        }
+                        crate::options::Act::BrowserCheck(i) => {
+                            if let Some(v) = st.browsers.get_mut(i) {
+                                *v = !*v;
+                            }
+                        }
+                        crate::options::Act::SaveCheck(i) => {
+                            if let Some(v) = st.save_checks.get_mut(i) {
+                                *v = !*v;
+                            }
+                        }
+                        crate::options::Act::CategoryCombo => {
+                            st.combo_open = if st.combo_open == Some(0) { None } else { Some(0) }
+                        }
+                        crate::options::Act::CategoryPick(i) => {
+                            st.category = i.min(crate::options::CATEGORIES.len() - 1);
+                            st.combo_open = None;
+                        }
+                        crate::options::Act::CategoryClose => st.combo_open = None,
+                        crate::options::Act::Info(msg) => Skin::info_box("Pakua Download - Options", msg),
                         crate::options::Act::Ok => {
                             save = true;
                             close = true;
