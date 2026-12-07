@@ -73,21 +73,8 @@ pub fn paint(
 
     // caption
     p.rect_filled(Rect::from_min_size(r.min, Vec2::new(r.width(), CAPTION_H)), CornerRadius::ZERO, pal.caption);
-    let icon = Rect::from_min_size(Pos2::new(r.left() + 5.0, r.top() + 5.0), Vec2::splat(15.0));
-    p.rect_filled(icon, CornerRadius::same(3), pal.accent);
-    p.line_segment(
-        [Pos2::new(icon.center().x, icon.top() + 4.0), Pos2::new(icon.center().x, icon.bottom() - 6.0)],
-        Stroke::new(1.5, Color32::WHITE),
-    );
-    p.add(egui::Shape::convex_polygon(
-        vec![
-            Pos2::new(icon.center().x - 3.0, icon.bottom() - 7.0),
-            Pos2::new(icon.center().x + 3.0, icon.bottom() - 7.0),
-            Pos2::new(icon.center().x, icon.bottom() - 3.5),
-        ],
-        Color32::WHITE,
-        Stroke::NONE,
-    ));
+    let icon = Rect::from_min_size(Pos2::new(r.left() + 7.0, r.top() + 5.0), Vec2::splat(18.0));
+    crate::icons::logo(ctx, p, icon, true);
     text_at(ctx, p, Pos2::new(r.left() + 26.0, r.top() + 6.0), "Enter new address to download", met.font_ui, pal.caption_text, false);
     crate::icons::cross(p, Pos2::new(r.right() - 16.0, r.top() + 12.0), 4.0, 1.0, pal.caption_text);
 

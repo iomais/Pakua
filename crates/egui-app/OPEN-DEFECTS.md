@@ -1,5 +1,18 @@
 # Open defects and what is still unwired
 
+## The mark
+
+The program's mark is the design he picked (a clean re-creation of an iStock
+design, so it is a placeholder, not our artwork and not claimed as ours). It
+lives in two files, `assets/logo-tile.png` (white rounded tile, 1024 square)
+and `assets/logo-mark.png` (the same mark on transparency). Swapping the design
+means replacing those two files and `icon.ico`; nothing else names it.
+
+Used in: the title-bar mark of every window, the window icon (taskbar and
+Alt-Tab), `icon.ico` for the installer, the shortcuts and the Add/Remove
+Programs entry. The About box is a native Windows message dialog, which cannot
+carry an image: it shows the mark only if it becomes a drawn window.
+
 ## The name: Pakua
 
 The program is called Pakua (he approved it). Renamed everywhere a person sees

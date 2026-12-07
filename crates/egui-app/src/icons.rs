@@ -343,3 +343,47 @@ pub mod msym {
         p.galley(pos, g, color);
     }
 }
+
+/// The program's mark: `tile` for the white rounded tile, else the mark on
+/// transparency. It is a placeholder design, kept in one place so it can be
+/// swapped by replacing the two PNGs in `assets/`.
+pub fn logo(ctx: &egui::Context, p: &Painter, rect: Rect, tile: bool) {
+    let handle = texture(ctx, tile);
+    p.image(handle.id(), rect, Rect::from_min_max(Pos2::ZERO, Pos2::new(1.0, 1.0)), Color32::WHITE);
+}
+
+/// The window icon, in the form eframe wants it.
+pub fn icon_data() -> egui::IconData {
+    let img = image::load_from_memory(include_bytes!("../assets/logo-tile.png"))
+        .expect("logo-tile.png")
+        .to_rgba8();
+    let (w, h) = img.dimensions();
+    egui::IconData { rgba: img.into_raw(), width: w, height: h }
+}
+
+fn texture(ctx: &egui::Context, tile: bool) -> egui::TextureHandle {
+    thread_local! {
+        static CACHE: std::cell::RefCell<[Option<egui::TextureHandle>; 2]> =
+            const { std::cell::RefCell::new([None, None]) };
+    }
+    CACHE.with(|c| {
+        let mut cache = c.borrow_mut();
+        let i = if tile { 0 } else { 1 };
+        if cache[i].is_none() {
+            let bytes: &[u8] = if tile {
+                include_bytes!("../assets/logo-tile.png")
+            } else {
+                include_bytes!("../assets/logo-mark.png")
+            };
+            let img = image::load_from_memory(bytes).expect("logo png").to_rgba8();
+            let (w, h) = img.dimensions();
+            let ci = egui::ColorImage::from_rgba_unmultiplied([w as usize, h as usize], &img.into_raw());
+            cache[i] = Some(ctx.load_texture(
+                if tile { "logo-tile" } else { "logo-mark" },
+                ci,
+                egui::TextureOptions::LINEAR,
+            ));
+        }
+        cache[i].clone().expect("logo texture")
+    })
+}

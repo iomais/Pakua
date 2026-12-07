@@ -1885,21 +1885,8 @@ pub fn paint_caption(
     hot: Option<usize>,
 ) {
     p.rect_filled(r, CornerRadius::ZERO, pal.caption);
-    let icon = Rect::from_min_size(Pos2::new(r.left() + 8.0, r.top() + 7.0), Vec2::splat(16.0));
-    p.rect_filled(icon, CornerRadius::same(3), pal.accent);
-    p.line_segment(
-        [Pos2::new(icon.center().x, icon.top() + 4.0), Pos2::new(icon.center().x, icon.bottom() - 6.0)],
-        Stroke::new(1.6, Color32::WHITE),
-    );
-    p.add(egui::Shape::convex_polygon(
-        vec![
-            Pos2::new(icon.center().x - 3.0, icon.bottom() - 7.5),
-            Pos2::new(icon.center().x + 3.0, icon.bottom() - 7.5),
-            Pos2::new(icon.center().x, icon.bottom() - 3.5),
-        ],
-        Color32::WHITE,
-        Stroke::NONE,
-    ));
+    let icon = Rect::from_min_size(Pos2::new(r.left() + 7.0, r.top() + 5.0), Vec2::splat(18.0));
+    crate::icons::logo(ctx, p, icon, true);
     text_at(ctx, p, Pos2::new(r.left() + 30.0, r.center().y - 7.0), title, met.font_ui, pal.caption_text, false);
 
     let bw = 46.0;

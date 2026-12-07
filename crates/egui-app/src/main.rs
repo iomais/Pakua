@@ -7,7 +7,7 @@
 #![cfg_attr(all(windows, not(debug_assertions)), windows_subsystem = "windows")]
 
 
-use pakua_egui::{app, bridge, engine, extension, model, nativehost};
+use pakua_egui::{app, bridge, engine, extension, icons, model, nativehost};
 use std::path::PathBuf;
 
 fn main() -> eframe::Result {
@@ -79,7 +79,8 @@ fn main() -> eframe::Result {
             .with_inner_size(size)
             .with_decorations(false)
             .with_resizable(true)
-            .with_title("Pakua"),
+            .with_title("Pakua")
+            .with_icon(icons::icon_data()),
         ..Default::default()
     };
     let opts2 = opts.clone();

@@ -76,8 +76,8 @@ pub fn paint(
 
     // caption
     p.rect_filled(Rect::from_min_size(r.min, Vec2::new(r.width(), CAPTION_H)), CornerRadius::ZERO, pal.caption);
-    let icon = Rect::from_min_size(Pos2::new(r.left() + 6.0, r.top() + 6.0), Vec2::splat(15.0));
-    p.rect_filled(icon, CornerRadius::same(3), pal.accent);
+    let icon = Rect::from_min_size(Pos2::new(r.left() + 7.0, r.top() + 5.0), Vec2::splat(18.0));
+    crate::icons::logo(ctx, p, icon, true);
     text_at(ctx, p, Pos2::new(r.left() + 28.0, r.top() + 7.0), "Scheduler", met.font_ui, pal.caption_text, false);
     crate::icons::cross(p, Pos2::new(r.right() - 16.0, r.top() + 14.0), 4.0, 1.0, pal.caption_text);
 
