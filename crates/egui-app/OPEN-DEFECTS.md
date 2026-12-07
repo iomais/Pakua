@@ -22,13 +22,17 @@ Pakua", the page text that names the program, the installer (install dir
 `Program Files\Pakua`, shortcuts, Add/Remove Programs entry, `PakuaSetup.exe`),
 the app exe (`pakua.exe`), the release name and its assets.
 
-Kept as they were, on purpose, because something keys on them: the repository
-name, the crate names (`pakua-egui`, `pakua-host`), the data folder
-`%APPDATA%\Pakua\Pakua` (A's engine reads its list from there), the
-browser helper's file name `pakua-host.exe` and the native-host name
-`com.pakua.download` (the add-in's manifest names the host). The installer also
-removes an older "Pakua Download" install's shortcuts and registry entries, so
-there is one program, not two.
+Nothing of the old name is left in the program. In v0.1.10 the crates became
+`pakua` and `pakua-host`, the data folder became `%APPDATA%\Pakua\Pakua\data`
+(with a one-time copy of an existing list and settings from the old folder,
+which is left on disk), the diag log became `pakua-diag.log`, the browser helper
+became `pakua-host.exe` under the native-host name `com.pakua.download`, the
+bridge headers became `X-Pakua-*`, and the add-in in `extension/` was renamed
+throughout.
+
+The only old names still in the tree are deliberate: the installer's cleanup of
+an older install's shortcuts and registry entries, and the migration path that
+reads the old data folder once.
 
 
 Kept here so the list survives between runs. No release is built from this
