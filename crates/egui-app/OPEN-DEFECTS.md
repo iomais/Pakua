@@ -56,7 +56,7 @@ file; a release only happens when the user says so.
   wiped it, and a fast click's release carried no modifier state. Fixed and
   verified both ways (add and remove).
 
-## Options pages: three built, eight waiting
+## Options pages: all twelve built
 
 Built to B's screenshots, in B's page frame (round glyph left, bold title
 right-aligned, rule under it): General "Browser/System Integration", Downloads
@@ -92,8 +92,8 @@ its greyed Settings... button.
 Remote control is built: the top box, Listen on and Port, the Status group,
 the Paired devices table and the greyed Pair a device... / Remove buttons.
 
-All twelve of B's Options pages are now drawn.
-(Connection has no screenshot from him yet, so it waits.)
+All twelve of B's Options pages are now drawn. The Connection tab was the
+"Connections and Limits" screenshot (d2b8fe61), which he confirmed.
 
 Where A has nothing behind a control, the page says so instead of pretending:
 New/Edit category, Browse for the download folder, the Keys…/Edit… rows and
@@ -109,15 +109,11 @@ Test browser integration answer with a line naming what is missing.
 - The duplicate-link combo in Options is still UI state only. Program A has a
   real setting behind it (`Settings::duplicate_action`, 0..3 in B's order), so
   it must be read on open and written on OK.
-- The eleven Options tabs: General, File types, Save to, Connection,
-  Proxy/Socks, Regional, Archives, then Sounds, Sites Logins, Accounts,
-  Remote. For every control: wired to a real A setting, painted disabled with
-  a one-line reason, or absent because B does not have it.
-  The tab strip itself works (a click switches the page, verified on screen);
-  every one of those pages still shows a one-line note. BLOCKED on a
-  reference: I have no layout for those pages, and the repository has no
-  per-page screenshots. Either the user sends shots of B's Options tabs, or he
-  accepts that each page is laid out in B's own style from A's real settings.
+- The Options pages are drawn, but most controls are still page state only.
+  Done: every page's own controls toggle, combos open and pick, and where A has
+  no setting the control answers with a line saying so. Left: wire the pages
+  that do have a real A setting behind them (Save to's folder and category
+  paths, Regional's formats, the connection numbers, the proxy fields).
 - The Scheduler's power-off combo: a real dropdown like the duplicate one.
 - The User-Agent Edit button, if B has one on that row.
 - The browser add-in: the folder is
@@ -134,10 +130,12 @@ Test browser integration answer with a line naming what is missing.
   it is wired to A's manager, and the old shot has it disabled (grey). Refresh
   the shots from the current build at the end of the pass.
 
-- Icons: he sent https://fonts.google.com/icons with no words - the toolbar
-  and dialog glyphs should be Material Symbols / Material Icons instead of the
-  hand-drawn shapes. Layout, colours and spacing stay exactly as they are; only
-  the glyphs change. Plan: take the Material Symbols font (Apache 2.0), subset
+- Icons: DONE in v0.1.7. Every glyph in the program (toolbar, tree and category
+  icons, file-type tags, funnels, expanders, close crosses, the Options page
+  heads) now draws from Google's Material Symbols Outlined font, carried inside
+  the program as a 13 KB subset (Apache-2.0, see assets/README.md). Layout,
+  colours and spacing are unchanged; only the glyphs changed. Old plan, kept for
+  the record: take the Material Symbols font (Apache 2.0), subset
   it to the icons actually used, embed it in the crate, and draw each toolbar
   and dialog icon from its codepoint in the same 36px box and the same two
   tones. Report which icons were swapped and which have no Material
