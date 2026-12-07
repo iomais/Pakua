@@ -61,6 +61,11 @@ jobs:
             - `pakua-egui.exe` - the app, to run without installing
             - `pakua-host.exe` - the browser helper, next to the app
 
+            **This build:** every one of Program B's twelve Options pages is drawn
+            (General, File types, Save to, Downloads, Connection, Proxy / Socks,
+            Sites Logins, Accounts, Sounds, Regional, Archives, Remote), and every
+            icon in the program now comes from Google's Material Symbols font.
+
             **العربية:** إصدار ${{ github.ref_name }} لويندوز. حمّل `PakuaSetup.exe` للتثبيت، أو `pakua-egui.exe` للتشغيل بدون تثبيت.
           files: |
             crates/egui-app/PakuaSetup.exe
