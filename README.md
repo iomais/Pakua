@@ -62,13 +62,3 @@ cargo build --release -p pakua --features engine --bins
 
 That produces `pakua.exe` (the program) and `pakua-host.exe` (the browser
 helper). The installer is built with NSIS from `crates/egui-app/installer.nsi`.
-
-## Licence and credits
-
-The download engine and the browser add-in come from **Pakua Download**, by
-Pakua (Pakua Tech), and are used here under the terms in [LICENSE](LICENSE).
-This program is a different interface drawn over that engine, and it is not the
-original project and is not published by its author.
-
-Open source components and their licences are listed in
-[THIRD-PARTY-NOTICES.txt](THIRD-PARTY-NOTICES.txt).
