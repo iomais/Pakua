@@ -196,6 +196,8 @@ pub struct Options {
     /// Open this menu for the screenshot (0 = Tasks).
     pub open_menu: Option<usize>,
     pub dark: bool,
+    /// Whether the progress window starts with its details showing.
+    pub details: bool,
 }
 
 /// What a real Windows machine has to report back: the overlay and the log
@@ -290,6 +292,8 @@ pub struct Skin {
     prog_tab: usize,
     /// How far the progress window's connections table is scrolled, 0 to 1.
     prog_scroll: f32,
+    /// Whether the progress window shows its segment bar and connections table.
+    prog_details: bool,
     frames: u64,
     opts: Options,
     progress_open: Option<u64>,
@@ -349,6 +353,7 @@ impl Skin {
             hbar_drag: false,
             prog_tab: 0,
             prog_scroll: 0.0,
+            prog_details: opts.details,
             frames: 0,
             opts,
             progress_open: None,
@@ -607,6 +612,7 @@ impl Skin {
                     &self.met,
                     self.prog_tab,
                     self.prog_scroll,
+                    self.prog_details,
                 );
             } else {
                 p.rect_filled(full, CornerRadius::ZERO, pal.window);
@@ -830,12 +836,12 @@ impl Skin {
                 let r = ui.max_rect();
                 let p2 = ui.painter().clone();
                 let bar = Rect::from_min_size(r.min, Vec2::new(r.width(), crate::sched::CAPTION_H));
-                caption_behavior(ui, bar, true);
+                caption_behavior(ui, bar, true, false);
                 if let Some(which) = caption_act(ui.ctx(), bar) {
                     if which == 2 {
                         close = true;
                     } else {
-                        caption_command(ui.ctx(), which);
+                        caption_command(ui.ctx(), which, false);
                     }
                 }
                 let (hits, retries_box) = crate::sched::paint(ui.ctx(), &p2, r, &pal, &met, &st, &queues);
@@ -950,12 +956,12 @@ impl Skin {
                 let r = ui.max_rect();
                 let p2 = ui.painter().clone();
                 let bar = Rect::from_min_size(r.min, Vec2::new(r.width(), crate::options::CAPTION_H));
-                caption_behavior(ui, bar, true);
+                caption_behavior(ui, bar, true, false);
                 if let Some(which) = caption_act(ui.ctx(), bar) {
                     if which == 2 {
                         close = true;
                     } else {
-                        caption_command(ui.ctx(), which);
+                        caption_command(ui.ctx(), which, false);
                     }
                 }
                 let hits = crate::options::paint(ui.ctx(), &p2, r, &pal, &met, &st);
@@ -1185,12 +1191,12 @@ impl Skin {
                 let r = ui.max_rect();
                 let p2 = ui.painter().clone();
                 let bar = Rect::from_min_size(r.min, Vec2::new(r.width(), crate::addurl::CAPTION_H));
-                caption_behavior(ui, bar, true);
+                caption_behavior(ui, bar, true, false);
                 if let Some(which) = caption_act(&c, bar) {
                     if which == 2 {
                         close = true;
                     } else {
-                        caption_command(&c, which);
+                        caption_command(&c, which, false);
                     }
                 }
                 let acts = crate::addurl::paint(&c, &p2, r, &st, &pal, &met);
@@ -1329,27 +1335,45 @@ impl Skin {
                 let pal = self.pal;
                 let met = self.met;
                 let mut close = false;
+                let mut details = self.prog_details;
+                let mut act: Option<usize> = None;
+                let want = crate::progress::size(details);
                 let vb = egui::ViewportBuilder::default()
-                    .with_inner_size([546.0, 442.0])
+                    .with_inner_size([want.x, want.y])
                     .with_decorations(false)
                     .with_title("Pakua");
-                let vb = centred_on_main(ctx, vb, [546.0, 442.0]);
+                let vb = centred_on_main(ctx, vb, [want.x, want.y]);
                 let mut cur_tab = self.prog_tab;
                 let mut scroll = self.prog_scroll;
                 ctx.show_viewport_immediate(egui::ViewportId::from_hash_of("progress"), vb, |ui, _class| {
                     let r = ui.max_rect();
                     let p2 = ui.painter().clone();
                     let bar = Rect::from_min_size(r.min, Vec2::new(r.width(), crate::progress::CAPTION_H));
-                    caption_behavior(ui, bar, true);
+                    caption_behavior(ui, bar, true, false);
                     caption_act(ui.ctx(), bar);
-                    let hits = crate::progress::paint(ui.ctx(), &p2, r, &rec, &store, &pal, &met, cur_tab, scroll);
+                    let hits = crate::progress::paint(ui.ctx(), &p2, r, &rec, &store, &pal, &met, cur_tab, scroll, details);
                     let (pos, clicked, down) = ui.ctx().input(|i| {
                         (i.pointer.interact_pos(), i.pointer.primary_clicked(), i.pointer.primary_down())
                     });
                     let wheel = ui.ctx().input(|i| i.smooth_scroll_delta.y);
                     if let Some(pos) = pos {
-                        // the tabs are real: a click on one switches the page
+                        // the three buttons under the bar: hide/show the details,
+                        // pause or resume this download, cancel it
                         if clicked {
+                            for (rect, idx) in &hits.buttons {
+                                if rect.contains(pos) {
+                                    act = Some(*idx);
+                                    if *idx == 0 {
+                                        details = !details;
+                                        let want = crate::progress::size(details);
+                                        ui.ctx().send_viewport_cmd(egui::ViewportCommand::InnerSize(want));
+                                        ui.ctx().request_repaint();
+                                    }
+                                }
+                            }
+                        }
+                        // the tabs are real: a click on one switches the page
+                        if clicked && act.is_none() {
                             for (rect, idx) in &hits.tabs {
                                 if rect.contains(pos) && *idx != cur_tab {
                                     cur_tab = *idx;
@@ -1377,6 +1401,26 @@ impl Skin {
                 });
                 self.prog_tab = cur_tab;
                 self.prog_scroll = scroll;
+                self.prog_details = details;
+                match act {
+                    // 1 is the engine's own pause and start, 2 is its delete
+                    Some(1) => {
+                        if let Some(l) = &self.live {
+                            if rec.status.is_running() {
+                                l.pause(id);
+                            } else {
+                                l.start(id);
+                            }
+                        }
+                    }
+                    Some(2) => {
+                        if let Some(l) = &self.live {
+                            l.remove(id);
+                        }
+                        close = true;
+                    }
+                    _ => {}
+                }
                 if close {
                     self.progress_open = None;
                 }
@@ -1991,10 +2035,11 @@ impl eframe::App for Skin {
             Win::Main => CAPTION_H,
         };
         let bar = Rect::from_min_size(full.min, Vec2::new(full.width(), cap_h));
-        caption_behavior(ui, bar, self.opts.window == Win::Main);
-        if self.opts.window != Win::Main {
+        let is_main = self.opts.window == Win::Main;
+        caption_behavior(ui, bar, is_main, is_main);
+        if !is_main {
             if let Some(which) = caption_act(&ctx, bar) {
-                caption_command(&ctx, which);
+                caption_command(&ctx, which, false);
             }
         }
         if self.opts.window == Win::Main {
@@ -2209,7 +2254,7 @@ pub fn caption_buttons(r: Rect) -> [Rect; 3] {
 /// What a hand-painted title bar owes the user: press and drag anywhere on it
 /// to move the window, double-click to maximize, and the plain arrow cursor.
 /// Called from inside the viewport's own `Ui`, so the commands land on it.
-pub fn caption_behavior(ui: &mut egui::Ui, bar: Rect, resizable: bool) {
+pub fn caption_behavior(ui: &mut egui::Ui, bar: Rect, resizable: bool, to_tray: bool) {
     let ctx = ui.ctx().clone();
     let btns = caption_buttons(bar);
     if let Some(p) = ctx.input(|i| i.pointer.hover_pos()) {
@@ -2231,7 +2276,7 @@ pub fn caption_behavior(ui: &mut egui::Ui, bar: Rect, resizable: bool) {
     for (i, b) in btns.iter().enumerate() {
         let r = ui.interact(*b, ui.scope_id().with(("pakua-cap-btn", i)), egui::Sense::click());
         if r.clicked() {
-            caption_command(&ctx, i);
+            caption_command(&ctx, i, to_tray);
         }
     }
 }
@@ -2249,10 +2294,13 @@ pub fn caption_act(ctx: &egui::Context, bar: Rect) -> Option<usize> {
 }
 
 /// Do what a caption button means, on THIS viewport.
-pub fn caption_command(ctx: &egui::Context, which: usize) {
+pub fn caption_command(ctx: &egui::Context, which: usize, to_tray: bool) {
     match which {
         0 => {
-            if !crate::tray::to_tray(ctx) {
+            // a dialog or the progress window goes to the taskbar, where it can
+            // be brought back; the notification area is the main window's alone,
+            // and the icon there restores the main window, not a child viewport
+            if !(to_tray && crate::tray::to_tray(ctx)) {
                 ctx.send_viewport_cmd(egui::ViewportCommand::Minimized(true));
             }
         }

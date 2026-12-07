@@ -13,6 +13,8 @@ use egui::{Align2, Color32, CornerRadius, Painter, Pos2, Rect, Stroke, StrokeKin
 
 const W: f32 = 546.0;
 const H: f32 = 442.0;
+/// With the details hidden: down to the buttons, and a little air under them.
+const COLLAPSED_H: f32 = 262.0;
 pub const CAPTION_H: f32 = 30.0;
 
 /// B's classic segment bar, row by row, top to bottom: (missing, done, start).
@@ -103,9 +105,10 @@ fn hex(v: u32) -> Color32 {
     Color32::from_rgb((v >> 16) as u8, (v >> 8) as u8, v as u8)
 }
 
-/// The window's size, caption included.
-pub fn size() -> Vec2 {
-    Vec2::new(W, H)
+/// The window's size, caption included. Hiding the details takes the segment
+/// bar and the connections table off, and the window with them.
+pub fn size(details: bool) -> Vec2 {
+    Vec2::new(W, if details { H } else { COLLAPSED_H })
 }
 
 /// What the progress window's painting hands back to the click and drag code:
@@ -116,6 +119,9 @@ pub struct Hits {
     pub track: Rect,
     pub thumb_h: f32,
     pub max_scroll: f32,
+    /// The buttons under the thin bar: 0 hide/show the details, 1 pause or
+    /// resume, 2 cancel. They are returned so the click code can act on them.
+    pub buttons: Vec<(Rect, usize)>,
 }
 
 /// Paints the whole progress window into `r` (caption first). `conn_scroll` is
@@ -130,6 +136,7 @@ pub fn paint(
     met: &Metrics,
     cur_tab: usize,
     conn_scroll: f32,
+    details: bool,
 ) -> Hits {
     let pct = rec.progress().unwrap_or(0.0) * 100.0;
     crate::app::paint_caption(ctx, p, Rect::from_min_size(r.min, Vec2::new(r.width(), CAPTION_H)), &format!("{}% {}", pct as u32, rec.file_name), pal, met, None);
@@ -203,6 +210,7 @@ pub fn paint(
             track: Rect::NOTHING,
             thumb_h: 0.0,
             max_scroll: 0.0,
+            buttons: Vec::new(),
         };
     }
 
@@ -256,7 +264,7 @@ pub fn paint(
     );
 
     // ---- the buttons ----
-    let mut button = |x: f32, w: f32, label: &str, default: bool| {
+    let mut button = |x: f32, w: f32, label: &str, default: bool| -> Rect {
         let b = Rect::from_min_size(Pos2::new(x, top + 198.0), Vec2::new(w, 24.0));
         p.rect_filled(b, CornerRadius::same(3), pal.window);
         p.rect_stroke(
@@ -267,10 +275,25 @@ pub fn paint(
         );
         let g = galley(ctx, label, met.font_ui, false);
         p.galley(Pos2::new(b.center().x - g.size().x * 0.5, b.center().y - g.size().y * 0.5), g, pal.text);
+        b
     };
-    button(r.left() + 24.0, 118.0, "<< Hide details", false);
-    button(r.right() - 226.0, 84.0, "Pause", false);
-    button(r.right() - 132.0, 104.0, "Cancel", false);
+    let mut buttons: Vec<(Rect, usize)> = Vec::new();
+    let hide = if details { "<< Hide details" } else { "Details >>" };
+    buttons.push((button(r.left() + 24.0, 118.0, hide, false), 0));
+    let pause = if rec.status.is_running() { "Pause" } else { "Resume" };
+    buttons.push((button(r.right() - 226.0, 84.0, pause, false), 1));
+    buttons.push((button(r.right() - 132.0, 104.0, "Cancel", false), 2));
+
+    if !details {
+        return Hits {
+            tabs,
+            table: Rect::NOTHING,
+            track: Rect::NOTHING,
+            thumb_h: 0.0,
+            max_scroll: 0.0,
+            buttons,
+        };
+    }
 
     // ---- the segment bar ----
     text_at(
@@ -403,5 +426,5 @@ pub fn paint(
         },
     );
     let _ = Align2::LEFT_TOP;
-    Hits { tabs, table, track: sb, thumb_h, max_scroll }
+    Hits { tabs, table, track: sb, thumb_h, max_scroll, buttons }
 }

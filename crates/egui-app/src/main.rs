@@ -21,6 +21,7 @@ fn main() -> eframe::Result {
         shot: None,
         open_menu: None,
         dark: false,
+        details: true,
     };
     // the browser extension's local API, ported from Program A's api.rs
     if !std::env::args().any(|a| a == "--shot" || a == "--where" || a == "-h" || a == "--help") {
@@ -56,6 +57,7 @@ fn main() -> eframe::Result {
                     _ => app::Win::Main,
                 }
             }
+            "--no-details" => opts.details = false,
             "--where" => {
                 let store = model::Store::load(opts.data_dir.as_deref(), &opts.sample);
                 println!("{}", app::origin_note(&store));
@@ -63,7 +65,7 @@ fn main() -> eframe::Result {
                 return Ok(());
             }
             "-h" | "--help" => {
-                println!("pakua [--data-dir DIR] [--sample FILE] [--shot PNG] [--menu N] [--window main|progress|addurl|options|scheduler] [--where]");
+                println!("pakua [--data-dir DIR] [--sample FILE] [--shot PNG] [--menu N] [--window main|progress|addurl|options|scheduler] [--no-details] [--where]");
                 return Ok(());
             }
             _ => {}
@@ -71,7 +73,7 @@ fn main() -> eframe::Result {
     }
 
     let size = match opts.window {
-        app::Win::Progress => [546.0, 442.0],
+        app::Win::Progress => [546.0, pakua::progress::size(opts.details).y],
         app::Win::AddUrl => [560.0, 118.0],
         app::Win::Options => [523.0, 584.0],
         app::Win::Scheduler => [651.0, 530.0],

@@ -38,6 +38,29 @@ an older install's shortcuts and registry entries, and the migration path that
 reads the old data folder once.
 
 
+## Defects he reported on v0.1.12, and where each one stands
+
+- The title still read 0.1.11 after a v0.1.12 download. The caption paints the
+  crate's own version, and `crates/egui-app/Cargo.toml` still said 0.1.11: the
+  tag never set it. The build now writes the tag's number into the manifest
+  before compiling (vX.Y.Z tags only), so a release cannot introduce itself as
+  the one before it. Fixed on main; the v0.1.12 files on the release page were
+  built before the fix, so they still say 0.1.11.
+- "The button does not work" in the progress window. All three buttons under
+  the thin bar (`<< Hide details`, `Pause`, `Cancel`) were painted and nothing
+  else: `progress::Hits` carried no button rectangles, so no click ever reached
+  them. They are real now: hide/show the details (the window shrinks to 546x262
+  and the button reads `Details >>`), pause and resume through the engine's own
+  pause/start, and cancel through the engine's delete, which closes the window.
+- Minimizing the progress window made it disappear for good. Its caption is
+  the same caption the main window uses, so the minimize button called the
+  notification-area code: it hid the progress window itself and left the
+  program's icon in the notification area, and the icon's double click restores
+  the main window, not a child viewport. A dialog's or the progress window's
+  minimize now goes to the taskbar (`Minimized(true)` on that window), and the
+  notification area stays the main window's alone. Verified on the virtual
+  display for the layout; the tray/taskbar behaviour itself needs a Windows run.
+
 ## Defects he reported on v0.1.11, and where each one stands
 
 Fixed in the tree, each one checked on a rendered window unless it says otherwise:
