@@ -1,4 +1,4 @@
-//! Pakua Download, egui skin prototype (milestone 1).
+//! Pakua, egui skin prototype (milestone 1).
 //!
 //! Program B's IDM-classic chrome, painted with egui, over Program A's
 //! download model. Run it normally for the window; run it with `--shot` for
@@ -60,7 +60,7 @@ fn main() -> eframe::Result {
                 return Ok(());
             }
             "-h" | "--help" => {
-                println!("pakua-egui [--data-dir DIR] [--sample FILE] [--shot PNG] [--menu N] [--window main|progress|addurl|options|scheduler] [--where]");
+                println!("pakua [--data-dir DIR] [--sample FILE] [--shot PNG] [--menu N] [--window main|progress|addurl|options|scheduler] [--where]");
                 return Ok(());
             }
             _ => {}
@@ -79,12 +79,12 @@ fn main() -> eframe::Result {
             .with_inner_size(size)
             .with_decorations(false)
             .with_resizable(true)
-            .with_title("Pakua Download"),
+            .with_title("Pakua"),
         ..Default::default()
     };
     let opts2 = opts.clone();
     eframe::run_native(
-        "Pakua Download",
+        "Pakua",
         native,
         Box::new(move |cc| Ok(Box::new(app::Skin::new(cc, opts2.clone())))),
     )

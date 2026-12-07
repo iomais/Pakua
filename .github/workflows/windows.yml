@@ -34,7 +34,7 @@ jobs:
           # the installed version is the tag it came from
           $ver = "${{ github.ref_name }}".TrimStart('v')
           if (-not $ver) { $ver = "dev" }
-          Copy-Item target\release\pakua-egui.exe crates\egui-app\ -Force
+          Copy-Item target\release\pakua.exe crates\egui-app\ -Force
           Copy-Item target\release\pakua-host.exe crates\egui-app\ -Force
           Push-Location crates\egui-app
           & "${env:ProgramFiles(x86)}\NSIS\makensis.exe" /DAPPVER=$ver installer.nsi
@@ -42,9 +42,9 @@ jobs:
 
       - uses: actions/upload-artifact@v4
         with:
-          name: pakua-download-windows
+          name: pakua-windows
           path: |
-            target/release/pakua-egui.exe
+            target/release/pakua.exe
             target/release/pakua-host.exe
             crates/egui-app/PakuaSetup.exe
 
@@ -53,23 +53,25 @@ jobs:
         if: startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v2
         with:
-          name: Pakua Download ${{ github.ref_name }}
+          name: Pakua ${{ github.ref_name }}
           body: |
-            **Pakua Download ${{ github.ref_name }}** - Windows build, Program B's look on Program A's engine.
+            **Pakua ${{ github.ref_name }}** - Windows build, Program B's look on Program A's engine.
 
             - `PakuaSetup.exe` - installer (app plus the browser helper)
-            - `pakua-egui.exe` - the app, to run without installing
+            - `pakua.exe` - the app, to run without installing
             - `pakua-host.exe` - the browser helper, next to the app
 
-            **This build:** every one of Program B's twelve Options pages is drawn
+            **This build:** the program is now called Pakua: the window title, every
+            dialog, the About box, the installer and the app exe (`pakua.exe`). Every
+            one of Program B's twelve Options pages is drawn
             (General, File types, Save to, Downloads, Connection, Proxy / Socks,
             Sites Logins, Accounts, Sounds, Regional, Archives, Remote), and every
             icon in the program now comes from Google's Material Symbols font.
 
-            **العربية:** إصدار ${{ github.ref_name }} لويندوز. حمّل `PakuaSetup.exe` للتثبيت، أو `pakua-egui.exe` للتشغيل بدون تثبيت.
+            **العربية:** إصدار ${{ github.ref_name }} لويندوز. حمّل `PakuaSetup.exe` للتثبيت، أو `pakua.exe` للتشغيل بدون تثبيت.
           files: |
             crates/egui-app/PakuaSetup.exe
-            target/release/pakua-egui.exe
+            target/release/pakua.exe
             target/release/pakua-host.exe
           draft: false
           prerelease: false

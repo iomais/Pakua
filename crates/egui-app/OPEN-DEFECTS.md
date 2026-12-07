@@ -1,5 +1,23 @@
 # Open defects and what is still unwired
 
+## The name: Pakua
+
+The program is called Pakua (he approved it). Renamed everywhere a person sees
+it: the caption and the main window title, every dialog title ("Pakua
+Configuration", "Pakua - Options", "Pakua - Scheduler"), the menu item "About
+Pakua", the page text that names the program, the installer (install dir
+`Program Files\Pakua`, shortcuts, Add/Remove Programs entry, `PakuaSetup.exe`),
+the app exe (`pakua.exe`), the release name and its assets.
+
+Kept as they were, on purpose, because something keys on them: the repository
+name, the crate names (`pakua-egui`, `pakua-host`), the data folder
+`%APPDATA%\Pakua\Pakua` (A's engine reads its list from there), the
+browser helper's file name `pakua-host.exe` and the native-host name
+`com.pakua.download` (the add-in's manifest names the host). The installer also
+removes an older "Pakua Download" install's shortcuts and registry entries, so
+there is one program, not two.
+
+
 Kept here so the list survives between runs. No release is built from this
 file; a release only happens when the user says so.
 

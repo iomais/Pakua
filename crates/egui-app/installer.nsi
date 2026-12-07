@@ -1,7 +1,7 @@
 Unicode true
-Name "Pakua Download"
+Name "Pakua"
 OutFile "PakuaSetup.exe"
-InstallDir "$PROGRAMFILES64\Pakua Download"
+InstallDir "$PROGRAMFILES64\Pakua"
 InstallDirRegKey HKLM "Software\Pakua\Pakua" "InstallDir"
 RequestExecutionLevel admin
 SetCompressor /SOLID lzma
@@ -9,10 +9,10 @@ SetCompressorDictSize 32
 ShowInstDetails show
 ShowUninstDetails show
 
-; the tag name from the build (v0.1.2), so the installed version is the one
+; the tag name from the build (v0.1.9), so the installed version is the one
 ; that was downloaded
 !ifndef APPVER
-  !define APPVER "0.1.2"
+  !define APPVER "0.1.9"
 !endif
 
 !include "MUI2.nsh"
@@ -25,7 +25,7 @@ ShowUninstDetails show
 
 ; the last page offers to start the program, ticked by default
 !define MUI_FINISHPAGE_RUN
-!define MUI_FINISHPAGE_RUN_TEXT "Run Pakua Download"
+!define MUI_FINISHPAGE_RUN_TEXT "Run Pakua"
 !define MUI_FINISHPAGE_RUN_FUNCTION LaunchPakua
 !insertmacro MUI_PAGE_FINISH
 
@@ -37,28 +37,40 @@ ShowUninstDetails show
 Function LaunchPakua
   ; through explorer, which runs as the logged-in user: the program must not
   ; inherit the installer's admin rights
-  Exec '"$WINDIR\explorer.exe" "$INSTDIR\pakua-egui.exe"'
+  Exec '"$WINDIR\explorer.exe" "$INSTDIR\pakua.exe"'
 FunctionEnd
 
-Section "Pakua Download" SecMain
+Section "Pakua" SecMain
   ; the shortcuts belong to the machine, not to whichever admin approved the
   ; elevation prompt
   SetShellVarContext all
+
+  ; an earlier build installed itself as "Pakua Download": take its shortcuts
+  ; and its registry entries away so there is one program, not two
+  Delete "$DESKTOP\Pakua Download.lnk"
+  Delete "$SMPROGRAMS\Pakua Download\Pakua Download.lnk"
+  Delete "$SMPROGRAMS\Pakua Download\Uninstall Pakua Download.lnk"
+  RMDir "$SMPROGRAMS\Pakua Download"
+  DeleteRegKey HKLM "Software\Microsoft\Windows\CurrentVersion\Uninstall\Pakua"
+  DeleteRegKey HKLM "Software\Pakua\Pakua"
+
   SetOutPath "$INSTDIR"
-  File "pakua-egui.exe"
-  ; the helper the browser starts for the add-in (native messaging)
+  File "pakua.exe"
+  ; the helper the browser starts for the add-in (native messaging). Its file
+  ; name stays as it is: the browser is pointed at it by the native-host
+  ; manifest, which is written at run time from the program's own path.
   File "pakua-host.exe"
   ; the program's own icon, so the shortcuts show it
   File "icon.ico"
   WriteUninstaller "$INSTDIR\uninstall.exe"
 
-  CreateDirectory "$SMPROGRAMS\Pakua Download"
-  CreateShortCut "$SMPROGRAMS\Pakua Download\Pakua Download.lnk" "$INSTDIR\pakua-egui.exe" "" "$INSTDIR\icon.ico" 0
-  CreateShortCut "$SMPROGRAMS\Pakua Download\Uninstall Pakua Download.lnk" "$INSTDIR\uninstall.exe"
-  CreateShortCut "$DESKTOP\Pakua Download.lnk" "$INSTDIR\pakua-egui.exe" "" "$INSTDIR\icon.ico" 0
+  CreateDirectory "$SMPROGRAMS\Pakua"
+  CreateShortCut "$SMPROGRAMS\Pakua\Pakua.lnk" "$INSTDIR\pakua.exe" "" "$INSTDIR\icon.ico" 0
+  CreateShortCut "$SMPROGRAMS\Pakua\Uninstall Pakua.lnk" "$INSTDIR\uninstall.exe"
+  CreateShortCut "$DESKTOP\Pakua.lnk" "$INSTDIR\pakua.exe" "" "$INSTDIR\icon.ico" 0
 
   WriteRegStr HKLM "Software\Pakua\Pakua" "InstallDir" "$INSTDIR"
-  WriteRegStr HKLM "Software\Microsoft\Windows\CurrentVersion\Uninstall\Pakua" "DisplayName" "Pakua Download"
+  WriteRegStr HKLM "Software\Microsoft\Windows\CurrentVersion\Uninstall\Pakua" "DisplayName" "Pakua"
   WriteRegStr HKLM "Software\Microsoft\Windows\CurrentVersion\Uninstall\Pakua" "DisplayVersion" "${APPVER}"
   WriteRegStr HKLM "Software\Microsoft\Windows\CurrentVersion\Uninstall\Pakua" "Publisher" "Pakua"
   WriteRegStr HKLM "Software\Microsoft\Windows\CurrentVersion\Uninstall\Pakua" "DisplayIcon" "$INSTDIR\icon.ico"
@@ -73,16 +85,16 @@ Section "Uninstall"
   ; both contexts: the desktop link may sit on the public desktop or on the
   ; user's own, depending on how the version that made it was set up
   SetShellVarContext all
-  Delete "$DESKTOP\Pakua Download.lnk"
-  Delete "$SMPROGRAMS\Pakua Download\Pakua Download.lnk"
-  Delete "$SMPROGRAMS\Pakua Download\Uninstall Pakua Download.lnk"
-  RMDir "$SMPROGRAMS\Pakua Download"
+  Delete "$DESKTOP\Pakua.lnk"
+  Delete "$SMPROGRAMS\Pakua\Pakua.lnk"
+  Delete "$SMPROGRAMS\Pakua\Uninstall Pakua.lnk"
+  RMDir "$SMPROGRAMS\Pakua"
   SetShellVarContext current
-  Delete "$DESKTOP\Pakua Download.lnk"
-  Delete "$SMPROGRAMS\Pakua Download\Pakua Download.lnk"
-  RMDir "$SMPROGRAMS\Pakua Download"
+  Delete "$DESKTOP\Pakua.lnk"
+  Delete "$SMPROGRAMS\Pakua\Pakua.lnk"
+  RMDir "$SMPROGRAMS\Pakua"
 
-  Delete "$INSTDIR\pakua-egui.exe"
+  Delete "$INSTDIR\pakua.exe"
   Delete "$INSTDIR\pakua-host.exe"
   Delete "$INSTDIR\icon.ico"
   Delete "$INSTDIR\uninstall.exe"

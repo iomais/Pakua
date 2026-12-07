@@ -64,7 +64,7 @@ fn cmd_of_label(label: &str) -> Option<crate::commands::Cmd> {
         "Delete Completed" => Cmd::DeleteCompleted,
         "Refresh" => Cmd::Find,
         "Check for Updates…" => Cmd::CheckUpdate,
-        "About Pakua Download" => Cmd::About,
+        "About Pakua" => Cmd::About,
         _ => return None,
     })
 }
@@ -227,7 +227,7 @@ fn diag_log_path() -> PathBuf {
         dirs.push(d);
     }
     if let Ok(local) = std::env::var("LOCALAPPDATA") {
-        dirs.push(PathBuf::from(local).join("Pakua Download"));
+        dirs.push(PathBuf::from(local).join("Pakua"));
     }
     dirs.push(std::env::temp_dir());
     for d in dirs {
@@ -867,7 +867,7 @@ impl Skin {
             let vb = egui::ViewportBuilder::default()
                 .with_inner_size([523.0, 584.0])
                 .with_decorations(false)
-                .with_title("Pakua Download Configuration");
+                .with_title("Pakua Configuration");
             ctx.show_viewport_immediate(egui::ViewportId::from_hash_of("options"), vb, |ui, _c| {
                 let r = ui.max_rect();
                 let p2 = ui.painter().clone();
@@ -960,7 +960,7 @@ impl Skin {
                             st.combo_open = None;
                         }
                         crate::options::Act::CategoryClose => st.combo_open = None,
-                        crate::options::Act::Info(msg) => Skin::info_box("Pakua Download - Options", msg),
+                        crate::options::Act::Info(msg) => Skin::info_box("Pakua - Options", msg),
                         crate::options::Act::RegRadio(i) => st.reg_system = i == 0,
                         crate::options::Act::SitesRadio(i) => st.sites_cookie = i.min(1),
                         crate::options::Act::ConnAllow => st.conn_allow = !st.conn_allow,
@@ -1023,7 +1023,7 @@ impl Skin {
                             "Program A does not scan downloads, so it has no virus-checking settings to show.\n\nNothing is scanned by this program.",
                         ),
                         crate::options::Act::Help => Skin::info_box(
-                            "Pakua Download - Options",
+                            "Pakua - Options",
                             "Downloads: what the program shows when a download starts or finishes, and how a duplicate link is handled.\n\nThe other tabs are Program A's settings; they are not drawn in this port yet.",
                         ),
                         _ => {}
@@ -1176,7 +1176,7 @@ impl Skin {
                 let vb = egui::ViewportBuilder::default()
                     .with_inner_size([546.0, 442.0])
                     .with_decorations(false)
-                    .with_title("Pakua Download");
+                    .with_title("Pakua");
                 ctx.show_viewport_immediate(egui::ViewportId::from_hash_of("progress"), vb, |ui, _class| {
                     let r = ui.max_rect();
                     let p2 = ui.painter().clone();
@@ -1258,7 +1258,7 @@ impl Skin {
             Some(Hot::CapClose) => Some(2),
             _ => None,
         };
-        paint_caption(ctx, p, r, "Pakua Download 1.0.14", &self.pal, &self.met, hot);
+        paint_caption(ctx, p, r, "Pakua 1.0.14", &self.pal, &self.met, hot);
         let btns = caption_buttons(r);
         // the whole bar is a target: a press anywhere on it is a window drag,
         // never a click that landed on nothing
@@ -1857,7 +1857,7 @@ fn menu_items(menu: usize) -> &'static [(&'static str, bool)] {
             ("-", false),
             ("Refresh", true),
         ],
-        _ => &[("Help", true), ("Check for Updates…", false), ("-", false), ("About Pakua Download", true)],
+        _ => &[("Help", true), ("Check for Updates…", false), ("-", false), ("About Pakua", true)],
     }
 }
 
@@ -2117,7 +2117,7 @@ pub fn toggle_maximized(ctx: &egui::Context) {
 #[cfg(windows)]
 fn confirm_duplicate() -> bool {
     rfd::MessageDialog::new()
-        .set_title("Pakua Download")
+        .set_title("Pakua")
         .set_description("This address is already in the download list.\n\nAdd it again under a new name?")
         .set_buttons(rfd::MessageButtons::YesNo)
         .show()

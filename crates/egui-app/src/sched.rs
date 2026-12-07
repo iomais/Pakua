@@ -177,7 +177,7 @@ pub fn paint(
 
     // start download on startup
     tick(&mut hits, p, Rect::from_min_size(Pos2::new(lx, y + 1.0), Vec2::splat(13.0)), st, &mut ci, pal, body.right());
-    text_at(ctx, p, Pos2::new(lx + 20.0, y), "Start download on Pakua Download startup", met.font_ui, pal.text, false);
+    text_at(ctx, p, Pos2::new(lx + 20.0, y), "Start download on Pakua startup", met.font_ui, pal.text, false);
     y += 21.0;
 
     // start at + time
@@ -264,7 +264,7 @@ pub fn paint(
     // the power actions
     for (i, label) in [
         "Hang up modem when done",
-        "Exit Pakua Download when done",
+        "Exit Pakua when done",
         "Turn off computer when done",
     ]
     .iter()

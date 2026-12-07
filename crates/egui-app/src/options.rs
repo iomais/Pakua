@@ -175,7 +175,7 @@ pub const NO_AUTO_SITES: &str = "*.update.microsoft.com download.windowsupdate.c
 
 /// B's General page rows, in B's order: (label, on, enabled).
 pub const GEN_CHECKS: [(&str, bool, bool); 7] = [
-    ("Launch Pakua Download on startup", true, true),
+    ("Launch Pakua on startup", true, true),
     ("Offer to download links copied to the clipboard", true, true),
     ("Extend the availability of Manifest 2 Chrome extensions", false, false),
     ("Use advanced browser integration", true, true),
@@ -296,7 +296,7 @@ pub fn paint(
         [Pos2::new(icon.center().x, icon.top() + 4.0), Pos2::new(icon.center().x, icon.bottom() - 6.0)],
         Stroke::new(1.5, Color32::WHITE),
     );
-    text_at(ctx, p, Pos2::new(r.left() + 28.0, r.top() + 7.0), "Pakua Download Configuration", met.font_ui, pal.caption_text, false);
+    text_at(ctx, p, Pos2::new(r.left() + 28.0, r.top() + 7.0), "Pakua Configuration", met.font_ui, pal.caption_text, false);
     crate::icons::cross(p, Pos2::new(r.right() - 16.0, r.top() + 14.0), 4.0, 1.0, pal.caption_text);
 
     // the two tab rows
@@ -661,7 +661,7 @@ fn page_general(
     let rows: [(&str, &str, bool); 3] = [
         ("Customize keys to prevent or force downloading", "Keys…", true),
         ("Customize Pakua menu items in the browser context menu", "Edit…", false),
-        ("Customize Pakua Download panels in browsers", "Edit…", true),
+        ("Customize Pakua panels in browsers", "Edit…", true),
     ];
     for (label, btn, live) in rows.iter() {
         text_at(ctx, p, Pos2::new(bx, y), label, met.font_ui, if *live { pal.text } else { pal.text_disabled }, false);
@@ -771,7 +771,7 @@ fn page_save_to(
     text_at(ctx, p, Pos2::new(temp.left() + 6.0, temp.center().y - 7.0), &temp_text, met.font_ui, pal.text_disabled, false);
     button_off(ctx, p, tb, "Browse", pal, met);
     y += 28.0;
-    let note = "Pakua Download writes every connection straight into the final file (a sparse part file next to it), so no temporary directory and no assembling step are needed.";
+    let note = "Pakua writes every connection straight into the final file (a sparse part file next to it), so no temporary directory and no assembling step are needed.";
     for (k, line) in wrap(ctx, note, met, page.width() - 44.0).iter().enumerate() {
         text_at(ctx, p, Pos2::new(bx, y + k as f32 * 15.0), line, met.font_ui, pal.muted, false);
     }
@@ -1009,7 +1009,7 @@ fn page_sounds(
     let inner = page.right() - 22.0;
     let grp = Rect::from_min_max(Pos2::new(bx, y), Pos2::new(inner, y + 350.0));
     p.rect_stroke(grp, CornerRadius::ZERO, Stroke::new(1.0, Color32::from_rgb(0xd0, 0xd0, 0xd0)), StrokeKind::Inside);
-    let title = "Select sounds for Pakua Download events";
+    let title = "Select sounds for Pakua events";
     let gl = galley(ctx, title, met.font_ui, false);
     p.rect_filled(Rect::from_min_size(Pos2::new(grp.left() + 6.0, grp.top() - 7.0), Vec2::new(gl.size().x + 4.0, 13.0)), CornerRadius::ZERO, Color32::WHITE);
     text_at(ctx, p, Pos2::new(grp.left() + 8.0, grp.top() - 8.0), title, met.font_ui, pal.text, false);
@@ -1110,7 +1110,7 @@ fn page_accounts(
     ny += 6.0;
     let para = [
         "A debrid service downloads a file host's link with your own paid account and gives",
-        "Pakua Download a direct link. Use only your own account: sharing an account or its links",
+        "Pakua a direct link. Use only your own account: sharing an account or its links",
         "breaks the services' terms and can get it suspended. Downloads the browser already",
         "started stay as they are.",
     ];
@@ -1530,7 +1530,7 @@ fn page_remote(
 
     let boxr = Rect::from_min_size(Pos2::new(bx, y + 1.0), Vec2::splat(13.0));
     checkbox(p, boxr, st.remote_on, true, pal);
-    text_at(ctx, p, Pos2::new(boxr.right() + 8.0, y), "Let phones and computers on the local network control Pakua Download", met.font_ui, pal.text, false);
+    text_at(ctx, p, Pos2::new(boxr.right() + 8.0, y), "Let phones and computers on the local network control Pakua", met.font_ui, pal.text, false);
     hits.push((Rect::from_min_size(Pos2::new(bx, y - 2.0), Vec2::new(inner - bx, 18.0)), Act::RemoteOn));
     y += 26.0;
 
@@ -1550,7 +1550,7 @@ fn page_remote(
     let gl = galley(ctx, title, met.font_ui, false);
     p.rect_filled(Rect::from_min_size(Pos2::new(grp.left() + 6.0, grp.top() - 7.0), Vec2::new(gl.size().x + 4.0, 13.0)), CornerRadius::ZERO, Color32::WHITE);
     text_at(ctx, p, Pos2::new(grp.left() + 8.0, grp.top() - 8.0), title, met.font_ui, pal.text, false);
-    text_at(ctx, p, Pos2::new(grp.left() + 8.0, grp.top() + 8.0), "Off: nothing on the network can reach Pakua Download.", met.font_ui, pal.text, false);
+    text_at(ctx, p, Pos2::new(grp.left() + 8.0, grp.top() + 8.0), "Off: nothing on the network can reach Pakua.", met.font_ui, pal.text, false);
     y = grp.bottom() + 12.0;
 
     text_at(ctx, p, Pos2::new(bx, y), "Paired devices:", met.font_ui, pal.text, false);
@@ -1578,7 +1578,7 @@ fn page_remote(
     y += 28.0;
     for line in wrap(
         ctx,
-        "Only paired devices see or change anything. The first time, the phone's browser warns about Pakua Download's own certificate: its fingerprint is the one above.",
+        "Only paired devices see or change anything. The first time, the phone's browser warns about Pakua's own certificate: its fingerprint is the one above.",
         met,
         inner - bx,
     ) {

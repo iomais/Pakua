@@ -1,8 +1,14 @@
-# Pakua Download, egui skin prototype (milestone 1)
+# Pakua
 
 Program B's look (Mister Download Manager's IDM-classic theme), drawn with egui/eframe,
-over Program A's download model (Pakua Download). This is a **standalone prototype**: it
-does not modify A, and it does not copy any of B's source.
+over Program A's download model (Program A is the original `Pakua Download`). This is a
+**standalone prototype**: it does not modify A, and it does not copy any of B's source.
+
+The program is called **Pakua** (Swahili for "download"). The repository, the crate name
+(`pakua-egui`), the data folder (`%APPDATA%\Pakua\Pakua`), the browser helper's file
+name (`pakua-host.exe`) and the native-host name (`com.pakua.download`) keep their old names:
+the browser add-in and A's engine both key on them, so renaming them would break the
+extension and orphan the download list.
 
 Every screenshot in `screens/` is real rendered output of this program, captured from the
 egui frame buffer, not a mockup.

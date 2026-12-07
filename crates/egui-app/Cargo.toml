@@ -5,7 +5,7 @@ edition = "2021"
 description = "Prototype: Program B's (IDM-classic) egui look over Program A's download model"
 
 [[bin]]
-name = "pakua-egui"
+name = "pakua"
 path = "src/main.rs"
 
 [[bin]]
