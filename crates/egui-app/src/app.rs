@@ -156,6 +156,16 @@ const COLS: &[(Col, &str, f32, bool, bool)] = &[
     (Col::Description, "Description", 200.0, true, false),
 ];
 
+/// Dialogs belong to the main window: they open centred on it instead of
+/// wherever the window manager drops a new top-level window (the top-left of
+/// the desktop, which is what the user saw).
+fn centred_on_main(ctx: &egui::Context, vb: egui::ViewportBuilder, size: [f32; 2]) -> egui::ViewportBuilder {
+    match ctx.input(|i| i.viewport().outer_rect) {
+        Some(o) => vb.with_position([o.center().x - size[0] * 0.5, o.center().y - size[1] * 0.5]),
+        None => vb,
+    }
+}
+
 /// Which window the prototype shows.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Win {
@@ -779,6 +789,7 @@ impl Skin {
                 .with_inner_size([651.0, 530.0])
                 .with_decorations(false)
                 .with_title("Scheduler");
+            let vb = centred_on_main(ctx, vb, [651.0, 530.0]);
             ctx.show_viewport_immediate(egui::ViewportId::from_hash_of("sched"), vb, |ui, _c| {
                 let r = ui.max_rect();
                 let p2 = ui.painter().clone();
@@ -898,6 +909,7 @@ impl Skin {
                 .with_inner_size([523.0, 584.0])
                 .with_decorations(false)
                 .with_title("Pakua Configuration");
+            let vb = centred_on_main(ctx, vb, [523.0, 584.0]);
             ctx.show_viewport_immediate(egui::ViewportId::from_hash_of("options"), vb, |ui, _c| {
                 let r = ui.max_rect();
                 let p2 = ui.painter().clone();
@@ -1089,6 +1101,7 @@ impl Skin {
                 .with_inner_size([560.0, 118.0])
                 .with_decorations(false)
                 .with_title("Enter new address to download");
+            let vb = centred_on_main(ctx, vb, [560.0, 118.0]);
             // Everything a click can land on is decided INSIDE this closure:
             // that is the child viewport's own input. Reading the pointer after
             // the closure reads the parent window's pointer, which never sees a
@@ -1207,6 +1220,7 @@ impl Skin {
                     .with_inner_size([546.0, 442.0])
                     .with_decorations(false)
                     .with_title("Pakua");
+                let vb = centred_on_main(ctx, vb, [546.0, 442.0]);
                 ctx.show_viewport_immediate(egui::ViewportId::from_hash_of("progress"), vb, |ui, _class| {
                     let r = ui.max_rect();
                     let p2 = ui.painter().clone();
@@ -1290,7 +1304,7 @@ impl Skin {
             Some(Hot::CapClose) => Some(2),
             _ => None,
         };
-        paint_caption(ctx, p, r, "Pakua 1.0.14", &self.pal, &self.met, hot);
+        paint_caption(ctx, p, r, &format!("Pakua {}", env!("CARGO_PKG_VERSION")), &self.pal, &self.met, hot);
         let btns = caption_buttons(r);
         // the whole bar is a target: a press anywhere on it is a window drag,
         // never a click that landed on nothing
@@ -1505,7 +1519,7 @@ impl Skin {
                 }
                 let g = self.galley(ctx, title, self.met.font_small, false);
                 let tx = if *funnel { cell.left() + 6.0 } else { cell.center().x - g.size().x * 0.5 };
-                p.with_clip_rect(cell).galley(
+                p.with_clip_rect(cell.intersect(header)).galley(
                     Pos2::new(tx, cell.center().y - g.size().y * 0.5),
                     g,
                     pal.menu_text,
