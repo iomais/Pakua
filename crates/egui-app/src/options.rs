@@ -33,6 +33,7 @@ pub const TABS: [&str; 12] = [
 pub const DOWNLOADS: usize = 9;
 pub const GENERAL: usize = 6;
 pub const SAVE_TO: usize = 8;
+pub const SOUNDS: usize = 3;
 pub const REGIONAL: usize = 4;
 pub const ARCHIVES: usize = 5;
 
@@ -60,6 +61,8 @@ pub struct State {
     pub reg: [usize; 3],
     /// Archives: its four check boxes and its one combo
     pub arch: [bool; 4],
+    /// Sounds: the four event rows
+    pub sounds: [bool; 4],
     pub arch_combo: usize,
     /// which combo on the page has its list open, if any
     pub combo_open: Option<usize>,
@@ -84,6 +87,7 @@ impl Default for State {
             reg_system: true,
             reg: [0, 0, 0],
             arch: [false, false, true, true],
+            sounds: [false, false, false, false],
             arch_combo: 0,
             combo_open: None,
         }
@@ -157,6 +161,7 @@ enum Glyph {
     Folder,
     Calendar,
     Box,
+    Speaker,
 }
 
 fn head(ctx: &egui::Context, p: &Painter, page: &Rect, pal: &Palette, met: &Metrics, title: &str, glyph: Glyph) -> f32 {
@@ -176,6 +181,26 @@ fn head(ctx: &egui::Context, p: &Painter, page: &Rect, pal: &Palette, met: &Metr
             p.rect_stroke(r, CornerRadius::same(2), Stroke::new(1.6, pal.accent), StrokeKind::Inside);
             p.line_segment([Pos2::new(r.left(), r.top() + 7.0), Pos2::new(r.right(), r.top() + 7.0)], Stroke::new(1.4, pal.accent));
             p.line_segment([Pos2::new(r.center().x, r.top() + 7.0), Pos2::new(r.center().x, r.bottom())], Stroke::new(1.4, pal.accent));
+        }
+        Glyph::Speaker => {
+            let r = Rect::from_center_size(c, Vec2::new(20.0, 18.0));
+            p.add(egui::Shape::convex_polygon(
+                vec![Pos2::new(r.left(), r.center().y - 4.0), Pos2::new(r.left() + 6.0, r.center().y - 4.0), Pos2::new(r.left() + 12.0, r.top()), Pos2::new(r.left() + 12.0, r.bottom()), Pos2::new(r.left() + 6.0, r.center().y + 4.0), Pos2::new(r.left(), r.center().y + 4.0)],
+                pal.accent,
+                Stroke::NONE,
+            ));
+            for (k, rad) in [6.0f32, 10.0].iter().enumerate() {
+                let cx = r.left() + 12.0 + k as f32 * 2.0;
+                let mut prev: Option<Pos2> = None;
+                for a in 0..=12 {
+                    let t = -0.9 + a as f32 / 12.0 * 1.8;
+                    let pt = Pos2::new(cx + rad * t.cos() * 0.6, r.center().y + rad * t.sin());
+                    if let Some(q) = prev {
+                        p.line_segment([q, pt], Stroke::new(1.3, pal.accent));
+                    }
+                    prev = Some(pt);
+                }
+            }
         }
         Glyph::Globe | Glyph::Folder => {}
     }
@@ -298,6 +323,9 @@ pub fn paint(
     }
     if st.page == SAVE_TO {
         return page_save_to(ctx, p, &page, pal, met, st, hits);
+    }
+    if st.page == SOUNDS {
+        return page_sounds(ctx, p, &page, pal, met, st, hits);
     }
     if st.page == REGIONAL {
         return page_regional(ctx, p, &page, pal, met, st, hits);
@@ -471,6 +499,8 @@ pub enum Act {
     RegRadio(usize),
     /// a check box on the Archives page, by its row
     ArchCheck(usize),
+    /// a check box on the Sounds page, by its event
+    SoundCheck(usize),
     /// a combo by its id, the entry picked, and a press that closes the list
     ComboOpen(usize),
     ComboPick(usize, usize),
@@ -913,6 +943,57 @@ fn page_archives(
     ly += 4.0;
     text_at(ctx, p, Pos2::new(g2.left() + 10.0, ly), "Tasks - Link grabber, or the browser's \"Download all links\": a split", met.font_ui, pal.muted, false);
     text_at(ctx, p, Pos2::new(g2.left() + 10.0, ly + 15.0), "archive's volumes are one package, the other links of a page another.", met.font_ui, pal.muted, false);
+
+    bottom_buttons(ctx, p, page, pal, met, &mut hits);
+    hits
+}
+
+/// B's Sounds page: "Sound settings".
+fn page_sounds(
+    ctx: &egui::Context,
+    p: &Painter,
+    page: &Rect,
+    pal: &Palette,
+    met: &Metrics,
+    st: &State,
+    mut hits: Vec<(Rect, Act)>,
+) -> Vec<(Rect, Act)> {
+    let y = head(ctx, p, page, pal, met, "Sound settings", Glyph::Speaker);
+    let bx = page.left() + 22.0;
+    let inner = page.right() - 22.0;
+    let grp = Rect::from_min_max(Pos2::new(bx, y), Pos2::new(inner, y + 350.0));
+    p.rect_stroke(grp, CornerRadius::ZERO, Stroke::new(1.0, Color32::from_rgb(0xd0, 0xd0, 0xd0)), StrokeKind::Inside);
+    let title = "Select sounds for Pakua Download events";
+    let gl = galley(ctx, title, met.font_ui, false);
+    p.rect_filled(Rect::from_min_size(Pos2::new(grp.left() + 6.0, grp.top() - 7.0), Vec2::new(gl.size().x + 4.0, 13.0)), CornerRadius::ZERO, Color32::WHITE);
+    text_at(ctx, p, Pos2::new(grp.left() + 8.0, grp.top() - 8.0), title, met.font_ui, pal.text, false);
+
+    // the table: a header row and four event rows
+    let table = Rect::from_min_max(Pos2::new(grp.left() + 8.0, grp.top() + 10.0), Pos2::new(grp.right() - 8.0, grp.top() + 300.0));
+    p.rect_filled(table, CornerRadius::ZERO, Color32::WHITE);
+    p.rect_stroke(table, CornerRadius::ZERO, Stroke::new(1.0, Color32::from_rgb(0xa0, 0xa0, 0xa0)), StrokeKind::Inside);
+    let split = table.left() + 200.0;
+    let head_h = 18.0;
+    p.line_segment([Pos2::new(table.left(), table.top() + head_h), Pos2::new(table.right(), table.top() + head_h)], Stroke::new(1.0, Color32::from_rgb(0xc0, 0xc0, 0xc0)));
+    p.line_segment([Pos2::new(split, table.top()), Pos2::new(split, table.bottom())], Stroke::new(1.0, Color32::from_rgb(0xc0, 0xc0, 0xc0)));
+    text_at(ctx, p, Pos2::new(table.left() + 6.0, table.top() + 3.0), "Event", met.font_ui, pal.text, false);
+    text_at(ctx, p, Pos2::new(split + 6.0, table.top() + 3.0), "Sound file", met.font_ui, pal.text, false);
+
+    let events = ["Download complete", "Download failed", "Queue processing started", "Queue processing stopped/finished"];
+    let mut ry = table.top() + head_h + 4.0;
+    for (i, label) in events.iter().enumerate() {
+        let boxr = Rect::from_min_size(Pos2::new(table.left() + 4.0, ry + 1.0), Vec2::splat(12.0));
+        checkbox(p, boxr, st.sounds[i], true, pal);
+        text_at(ctx, p, Pos2::new(boxr.right() + 8.0, ry), label, met.font_ui, pal.text, false);
+        hits.push((Rect::from_min_size(Pos2::new(table.left() + 1.0, ry - 2.0), Vec2::new(table.width() - 2.0, 17.0)), Act::SoundCheck(i)));
+        p.line_segment([Pos2::new(table.left(), ry + 17.0), Pos2::new(table.right(), ry + 17.0)], Stroke::new(1.0, Color32::from_rgb(0xe4, 0xe4, 0xe4)));
+        ry += 18.0;
+    }
+
+    let browse = Rect::from_min_size(Pos2::new(grp.left() + 90.0, table.bottom() + 14.0), Vec2::new(84.0, 21.0));
+    let play = Rect::from_min_size(Pos2::new(split + 14.0, table.bottom() + 14.0), Vec2::new(84.0, 21.0));
+    button_off(ctx, p, browse, "Browse…", pal, met);
+    button_off(ctx, p, play, "Play", pal, met);
 
     bottom_buttons(ctx, p, page, pal, met, &mut hits);
     hits

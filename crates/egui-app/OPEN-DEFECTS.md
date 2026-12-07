@@ -65,8 +65,11 @@ Regional "Dates and times" (its radios, three combos and the example line) and
 Archives "Archives and Link grabber" (its four check boxes and the destination
 combo). Check boxes, every combo and every page's OK/Help answer.
 
-Still to build: Proxy / Socks, Sites Logins, Accounts, Sounds, Connection,
-Remote.
+Sounds "Sound settings" is built too: the Event / Sound file table with its
+four event rows, and B's greyed Browse… / Play.
+
+Still to build: Proxy / Socks, Sites Logins, Accounts, Connection, Remote.
+(Connection has no screenshot from him yet, so it waits.)
 
 Where A has nothing behind a control, the page says so instead of pretending:
 New/Edit category, Browse for the download folder, the Keys…/Edit… rows and
