@@ -67,6 +67,36 @@ reads the old data folder once.
   notification area stays the main window's alone. Verified on the virtual
   display for the layout; the tray/taskbar behaviour itself needs a Windows run.
 
+## Connections, and the numbers the progress window shows
+
+He said the download runs on one connection while the table lists rows. The
+table was the liar: per-connection "Downloaded" was the total divided by the
+count plus a jitter per row, and every row printed the same status, so it looked
+like N busy connections at any speed. It now prints the engine's own segments:
+the bytes each segment has, whether it is running, and each segment's span in
+the bar. With no segment detail in the list, the number columns show a dash.
+
+The caption carries the live count ("37% name.iso - 6 conn"), taken from the
+segments that are running.
+
+Options > Connection's "Max. connections number" was a stub whose click opened a
+box saying the build could not change it, so there was no way to raise the count
+from the program at all. The arrows now set it, it is written through A's own
+save path, and the add path passes the number to the engine instead of an empty
+request.
+
+At start the log gets one line: the saved connection count and every per-host
+limit the engine remembers after a server refused connections. That line is how
+a one-connection download is told apart from a slow server.
+
+## A video link from the add-in
+
+Clicking a download in the browser add-in used to enqueue the link and start it
+at once, with no window. A video page (the add-in sends the page it came from, or
+a separate sound stream) now opens the Add URL window in front with the address
+filled in and nothing pressed: the quality choice and the start are his. An
+ordinary file link still starts at once, as before.
+
 ## Defects he reported on v0.1.11, and where each one stands
 
 Fixed in the tree, each one checked on a rendered window unless it says otherwise:
