@@ -620,8 +620,12 @@ impl Skin {
                 // the bar follows the pointer itself: no easing, no snapping,
                 // and a repaint every frame so it cannot lag behind the drag
                 if let Some(p) = pos {
+                    // A quarter of the easing it had: the bar still settles
+                    // into place instead of stopping dead, but it tracks the
+                    // pointer closely. One repaint per frame keeps it moving.
                     let frac = ((p.x - bar.left()) / bar.width().max(1.0)).clamp(0.0, 1.0);
-                    self.hscroll = frac * max_off;
+                    let target = frac * max_off;
+                    self.hscroll += (target - self.hscroll) * 0.25;
                 }
                 ctx.request_repaint();
             }
