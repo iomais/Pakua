@@ -5,8 +5,8 @@ name: windows-build
 on:
   workflow_dispatch:
   push:
-    branches: [main]
-    # a v* tag publishes a GitHub Release with the installer attached
+    # only a tagged build runs: pushes to main would burn minutes twice and
+    # publish nothing. A v* tag publishes the Release with the installer.
     tags: ['v*']
 
 permissions:

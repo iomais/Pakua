@@ -4,31 +4,7 @@ name: Build Pakua Download for Android
 # every push to the android branch.
 
 on:
-  push:
-    branches: [android, main]
   workflow_dispatch:
-    inputs:
-      release_tag:
-        description: "Add the official APK to this release (e.g. v1.0.13); empty: build only"
-        required: false
-        default: ""
-      copy_from:
-        description: "A release for Android only: a new draft release_tag, with the Windows / Firefox files of this release byte for byte (e.g. v1.0.13), so they get no update"
-        required: false
-        default: ""
-      replace:
-        description: "Replace the Android files of release_tag (the same version, a fixed build); the other files are not touched"
-        type: boolean
-        required: false
-        default: false
-      publish:
-        description: "Only publish the draft release_tag (after it was checked)"
-        type: boolean
-        required: false
-        default: false
-
-permissions:
-  contents: read
 
 jobs:
   apk:

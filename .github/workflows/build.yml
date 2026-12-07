@@ -7,17 +7,7 @@ name: Build Pakua Download for Windows
 # (Help > Check for updates, or by themselves when they start).
 
 on:
-  push:
-    # the Android work has its own build (android.yml)
-    branches-ignore:
-      - android
-    paths-ignore:
-      - "README.md"
-      - "docs/**"
   workflow_dispatch:
-
-permissions:
-  contents: write
 
 jobs:
   # Pakua Download's own small ffmpeg (tools/ffmpeg/build.sh): built from the
