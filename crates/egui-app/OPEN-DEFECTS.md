@@ -63,6 +63,11 @@ file; a release only happens when the user says so.
   Proxy/Socks, Regional, Archives, then Sounds, Sites Logins, Accounts,
   Remote. For every control: wired to a real A setting, painted disabled with
   a one-line reason, or absent because B does not have it.
+  The tab strip itself works (a click switches the page, verified on screen);
+  every one of those pages still shows a one-line note. BLOCKED on a
+  reference: I have no layout for those pages, and the repository has no
+  per-page screenshots. Either the user sends shots of B's Options tabs, or he
+  accepts that each page is laid out in B's own style from A's real settings.
 - The Scheduler's power-off combo: a real dropdown like the duplicate one.
 - The User-Agent Edit button, if B has one on that row.
 - The browser add-in: the folder is
