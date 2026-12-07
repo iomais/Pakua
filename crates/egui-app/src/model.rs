@@ -240,7 +240,7 @@ fn old_data_root() -> Option<PathBuf> {
     let home = std::env::var_os("HOME").map(PathBuf::from);
     if cfg!(windows) {
         let appdata = std::env::var_os("APPDATA").map(PathBuf::from)?;
-        Some(appdata.join("Pakua").join("Pakua").join("data"))
+        Some(appdata.join("Ezoo").join("EzooDownload").join("data"))
     } else if cfg!(target_os = "macos") {
         Some(home?.join("Library").join("Application Support").join("com.Pakua.Pakua"))
     } else {

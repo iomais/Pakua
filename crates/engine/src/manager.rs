@@ -140,7 +140,7 @@ fn limit_for(s: &Settings, idle: Option<u64>) -> u64 {
 /// (%APPDATA%\Pakua\Pakua\data on Windows). The list and settings of
 /// the earlier "SwiftGet" name are carried over the first time.
 pub fn default_data_dir() -> PathBuf {
-    let dir = directories::ProjectDirs::from("com", "Pakua", "Pakua")
+    let dir = directories::ProjectDirs::from("com", "Ezoo", "EzooDownload")
         .map(|p| p.data_dir().to_path_buf())
         .unwrap_or_else(|| PathBuf::from("pakua-data"));
     if !dir.exists() {

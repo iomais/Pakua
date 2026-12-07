@@ -36,7 +36,7 @@ pub fn tool_dirs() -> Vec<PathBuf> {
         v.push(dir.join("tools"));
         v.push(dir);
     }
-    if let Some(p) = directories::ProjectDirs::from("com", "Pakua", "Pakua") {
+    if let Some(p) = directories::ProjectDirs::from("com", "Ezoo", "EzooDownload") {
         v.push(p.data_dir().join("tools"));
     }
     v
@@ -44,7 +44,7 @@ pub fn tool_dirs() -> Vec<PathBuf> {
 
 /// A folder of ours for the helpers' temporary files.
 pub fn work_dir() -> Option<PathBuf> {
-    let dir = directories::ProjectDirs::from("com", "Pakua", "Pakua")?.data_dir().join("tmp");
+    let dir = directories::ProjectDirs::from("com", "Ezoo", "EzooDownload")?.data_dir().join("tmp");
     std::fs::create_dir_all(&dir).ok()?;
     Some(dir)
 }
@@ -356,7 +356,7 @@ fn ffmpeg_cleanup() {
     if !ours.exists() {
         return;
     }
-    if let Some(p) = directories::ProjectDirs::from("com", "Pakua", "Pakua") {
+    if let Some(p) = directories::ProjectDirs::from("com", "Ezoo", "EzooDownload") {
         let dir = p.data_dir().join("tools");
         for f in [exe("ffmpeg"), "ffmpeg-version.txt".into(), "ffmpeg-LICENSE.txt".into()] {
             let _ = std::fs::remove_file(dir.join(f));
