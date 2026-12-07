@@ -264,6 +264,9 @@ pub struct Skin {
     tree_rows: Vec<(String, usize, TreeIcon, Filter, bool, u64)>,
     hscroll: f32,
     vscroll: f32,
+    /// the list's bottom scroll bar: its rect and how far it can travel
+    hbar: Option<(Rect, f32)>,
+    hbar_drag: bool,
     frames: u64,
     opts: Options,
     progress_open: Option<u64>,
@@ -319,6 +322,8 @@ impl Skin {
             tree_rows: Vec::new(),
             hscroll: 0.0,
             vscroll: 0.0,
+            hbar: None,
+            hbar_drag: false,
             frames: 0,
             opts,
             progress_open: None,
@@ -576,6 +581,31 @@ impl Skin {
         let ptr = ctx.input(|i| i.pointer.hover_pos());
         self.hot = ptr.and_then(|pp| self.hits.iter().rev().find(|(r, _)| r.contains(pp)).map(|(_, h)| *h));
         let clicked = ctx.input(|i| i.pointer.primary_clicked());
+
+        // the list's scroll bars: the wheel moves the rows, dragging the bottom
+        // bar moves across the columns
+        if let Some((bar, max_off)) = self.hbar {
+            let pressed = ctx.input(|i| i.pointer.primary_pressed());
+            let down = ctx.input(|i| i.pointer.primary_down());
+            let pos = ctx.input(|i| i.pointer.interact_pos());
+            if pressed && pos.map(|p| bar.expand(2.0).contains(p)).unwrap_or(false) {
+                self.hbar_drag = true;
+            }
+            if !down {
+                self.hbar_drag = false;
+            }
+            if self.hbar_drag {
+                if let Some(p) = pos {
+                    let frac = ((p.x - bar.left()) / bar.width().max(1.0)).clamp(0.0, 1.0);
+                    self.hscroll = frac * max_off;
+                }
+            }
+        }
+        let wheel = ctx.input(|i| i.smooth_scroll_delta.y);
+        if wheel != 0.0 && ptr.map(|p| p.y > 100.0).unwrap_or(false) {
+            self.vscroll = (self.vscroll - wheel / 30.0).max(0.0);
+            ctx.request_repaint();
+        }
         if std::env::var_os("PAKUA_DEBUG_CLICK").is_some() {
             ctx.input(|i| {
                 for e in &i.events {
@@ -1198,7 +1228,9 @@ impl Skin {
 
         // the diagnostic strip: only in a real window, never in a --shot
         if self.opts.shot.is_none() {
-            self.paint_diag(ctx, &p, full, ptr);
+            if std::env::var_os("PAKUA_DEBUG_HUD").is_some() {
+                self.paint_diag(ctx, &p, full, ptr);
+            }
         }
 
         self.screenshot_tick(ctx);
@@ -1604,6 +1636,7 @@ impl Skin {
         // the reference's bar is a thin dark thumb on the panel's own colour
         let thumb = Rect::from_min_size(Pos2::new(tx, bar.center().y - 1.5), Vec2::new(thumb_w, 3.0));
         p.rect_filled(thumb, CornerRadius::ZERO, Color32::from_rgb(0x8a, 0x8a, 0x8a));
+        self.hbar = Some((bar, max_off));
     }
 
     /// Run one of A's commands. The ones this slice can answer act; the rest
@@ -2036,6 +2069,14 @@ pub fn caption_behavior(ui: &mut egui::Ui, bar: Rect, resizable: bool) {
     }
     if resizable && resp.double_clicked() {
         toggle_maximized(&ctx);
+    }
+    // the three buttons answer here too, through the same ui the drag uses, so
+    // a click on them never depends on a hit list from an earlier frame
+    for (i, b) in btns.iter().enumerate() {
+        let r = ui.interact(*b, ui.scope_id().with(("pakua-cap-btn", i)), egui::Sense::click());
+        if r.clicked() {
+            caption_command(&ctx, i);
+        }
     }
 }
 
