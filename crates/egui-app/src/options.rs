@@ -33,6 +33,7 @@ pub const TABS: [&str; 12] = [
 pub const DOWNLOADS: usize = 9;
 pub const GENERAL: usize = 6;
 pub const SAVE_TO: usize = 8;
+pub const SITES: usize = 1;
 pub const ACCOUNTS: usize = 2;
 pub const SOUNDS: usize = 3;
 pub const REGIONAL: usize = 4;
@@ -66,6 +67,9 @@ pub struct State {
     pub sounds: [bool; 4],
     /// Accounts: its two check boxes
     pub acct: [bool; 2],
+    /// Sites Logins: the cookies radio (0 off, 1 from browser) and the browser
+    pub sites_cookie: usize,
+    pub sites_browser: usize,
     pub arch_combo: usize,
     /// which combo on the page has its list open, if any
     pub combo_open: Option<usize>,
@@ -92,6 +96,8 @@ impl Default for State {
             arch: [false, false, true, true],
             sounds: [false, false, false, false],
             acct: [true, false],
+            sites_cookie: 0,
+            sites_browser: 3,
             arch_combo: 0,
             combo_open: None,
         }
@@ -335,6 +341,9 @@ pub fn paint(
     if st.page == SAVE_TO {
         return page_save_to(ctx, p, &page, pal, met, st, hits);
     }
+    if st.page == SITES {
+        return page_sites(ctx, p, &page, pal, met, st, hits);
+    }
     if st.page == ACCOUNTS {
         return page_accounts(ctx, p, &page, pal, met, st, hits);
     }
@@ -517,6 +526,8 @@ pub enum Act {
     SoundCheck(usize),
     /// a check box on the Accounts page, by its row
     AcctCheck(usize),
+    /// a radio on the Sites Logins page: 0 off, 1 from browser
+    SitesRadio(usize),
     /// a combo by its id, the entry picked, and a press that closes the list
     ComboOpen(usize),
     ComboPick(usize, usize),
@@ -1090,6 +1101,79 @@ fn page_accounts(
     }
     ny += 4.0;
     text_at(ctx, p, Pos2::new(bx, ny), "Sign-ins and passwords are kept in Windows Credential Manager.", met.font_ui, pal.text, false);
+
+    bottom_buttons(ctx, p, page, pal, met, &mut hits);
+    hits
+}
+
+/// B's Sites Logins page: "User names and passwords for servers/sites".
+fn page_sites(
+    ctx: &egui::Context,
+    p: &Painter,
+    page: &Rect,
+    pal: &Palette,
+    met: &Metrics,
+    st: &State,
+    mut hits: Vec<(Rect, Act)>,
+) -> Vec<(Rect, Act)> {
+    let y = head(ctx, p, page, pal, met, "User names and passwords for servers/sites", Glyph::Key);
+    let bx = page.left() + 22.0;
+    let inner = page.right() - 22.0;
+
+    // Site/path - User - Passw…
+    let table = Rect::from_min_max(Pos2::new(bx, y), Pos2::new(inner, y + 128.0));
+    p.rect_filled(table, CornerRadius::ZERO, Color32::WHITE);
+    p.rect_stroke(table, CornerRadius::ZERO, Stroke::new(1.0, Color32::from_rgb(0xa0, 0xa0, 0xa0)), StrokeKind::Inside);
+    let head_h = 18.0;
+    p.line_segment([Pos2::new(table.left(), table.top() + head_h), Pos2::new(table.right(), table.top() + head_h)], Stroke::new(1.0, Color32::from_rgb(0xc0, 0xc0, 0xc0)));
+    for (fx, label) in [(0.0, "Site/path"), (0.58, "User"), (0.78, "Passw…")] {
+        let x = table.left() + table.width() * fx;
+        if fx > 0.0 {
+            p.line_segment([Pos2::new(x, table.top()), Pos2::new(x, table.bottom())], Stroke::new(1.0, Color32::from_rgb(0xc0, 0xc0, 0xc0)));
+        }
+        text_at(ctx, p, Pos2::new(x + 6.0, table.top() + 3.0), label, met.font_ui, pal.text, false);
+    }
+
+    let mut bx2 = bx;
+    let new_b = Rect::from_min_size(Pos2::new(bx2, table.bottom() + 6.0), Vec2::new(62.0, 21.0));
+    button(ctx, p, new_b, "New", false, pal, met);
+    hits.push((new_b, Act::Info("Site logins: Program A has no saved logins, so there is nothing to add yet.")));
+    bx2 += 62.0 + 8.0;
+    for label in ["Edit", "Remove"] {
+        let b = Rect::from_min_size(Pos2::new(bx2, table.bottom() + 6.0), Vec2::new(72.0, 21.0));
+        button_off(ctx, p, b, label, pal, met);
+        bx2 += 72.0 + 8.0;
+    }
+
+    // "Cookies for video sites"
+    let gy = table.bottom() + 42.0;
+    let grp = Rect::from_min_max(Pos2::new(bx, gy), Pos2::new(inner, gy + 112.0));
+    p.rect_stroke(grp, CornerRadius::ZERO, Stroke::new(1.0, Color32::from_rgb(0xd0, 0xd0, 0xd0)), StrokeKind::Inside);
+    let title = "Cookies for video sites";
+    let gl = galley(ctx, title, met.font_ui, false);
+    p.rect_filled(Rect::from_min_size(Pos2::new(grp.left() + 6.0, grp.top() - 7.0), Vec2::new(gl.size().x + 4.0, 13.0)), CornerRadius::ZERO, Color32::WHITE);
+    text_at(ctx, p, Pos2::new(grp.left() + 8.0, grp.top() - 8.0), title, met.font_ui, pal.text, false);
+
+    let mut ry = grp.top() + 8.0;
+    for (i, label) in ["Off", "From browser:"].iter().enumerate() {
+        crate::sched::radio(p, Rect::from_min_size(Pos2::new(grp.left() + 8.0, ry + 1.0), Vec2::splat(13.0)), st.sites_cookie == i, true, pal);
+        text_at(ctx, p, Pos2::new(grp.left() + 28.0, ry), label, met.font_ui, pal.text, false);
+        hits.push((Rect::from_min_size(Pos2::new(grp.left() + 6.0, ry - 2.0), Vec2::new(grp.width() - 12.0, 18.0)), Act::SitesRadio(i)));
+        if i == 1 {
+            let combo = Rect::from_min_size(Pos2::new(grp.left() + 120.0, ry - 1.0), Vec2::new(160.0, 21.0));
+            dropdown(ctx, p, pal, met, &mut hits, page, combo, &BROWSERS, st.sites_browser, 5, st.combo_open, st.sites_cookie == 1);
+        }
+        ry += 22.0;
+    }
+    ry += 2.0;
+    let lg = galley(ctx, "Profile (optional):", met.font_ui, false);
+    text_at(ctx, p, Pos2::new(grp.left() + 120.0, ry + 3.0), "Profile (optional):", met.font_ui, if st.sites_cookie == 1 { pal.text } else { pal.text_disabled }, false);
+    let field_r = Rect::from_min_size(Pos2::new(grp.left() + 120.0 + lg.size().x + 8.0, ry), Vec2::new(grp.right() - 30.0 - (grp.left() + 120.0 + lg.size().x + 8.0), 21.0));
+    field_like(p, field_r, pal);
+    let dots = Rect::from_min_size(Pos2::new(grp.right() - 24.0, ry), Vec2::new(20.0, 21.0));
+    button_off(ctx, p, dots, "…", pal, met);
+    ry += 26.0;
+    text_at(ctx, p, Pos2::new(grp.left() + 8.0, ry), "Read on this computer only, and sent only to the video's site.", met.font_ui, pal.muted, false);
 
     bottom_buttons(ctx, p, page, pal, met, &mut hits);
     hits

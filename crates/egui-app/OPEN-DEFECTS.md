@@ -72,7 +72,12 @@ Accounts "Debrid service accounts" is built: the Service / Account / State table
 Add… plus the three greyed buttons, the orange experimental note, both check
 boxes and B's help paragraphs.
 
-Still to build: Proxy / Socks, Sites Logins, Connection, Remote.
+Sites Logins is built: the Site/path - User - Passw... table, New with the
+greyed Edit/Remove, the "Cookies for video sites" group with its Off / From
+browser radios, the browser combo (Chrome, as in B), the Profile field and the
+grey note.
+
+Still to build: Proxy / Socks, Connection, Remote, File types.
 (Connection has no screenshot from him yet, so it waits.)
 
 Where A has nothing behind a control, the page says so instead of pretending:
