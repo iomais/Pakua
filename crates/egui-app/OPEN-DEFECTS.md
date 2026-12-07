@@ -68,13 +68,12 @@ Fixed in the tree, each one checked on a rendered window unless it says otherwis
 - Minimize to the notification area leaves the program's own icon in the
   notification area and a double click brings the window back. This one is
   Windows-only and has never been run on Windows: it is compiled for that
-  target but not exercised. Nothing else in the list is in that position.
+  target but not exercised. Its right-click menu (Open Pakua / Exit) is in the
+  same position. Nothing else in the list is.
 - The Add URL dialog's OK sometimes did not start a download. Not reproduced
   here; it needs his `pakua-diag.log` from a run where it happened.
 
 Still open:
-- The tray icon has no right-click menu ("Open", "Exit"): only the double
-  click is wired.
 - The Android tree is renamed (package `com.pakua.download`) but never built:
   no Android SDK or Gradle here, and CI does not build it.
 

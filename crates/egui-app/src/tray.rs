@@ -34,6 +34,11 @@ pub fn to_tray(ctx: &egui::Context) -> bool {
 
 /// Brings the window back if the icon was double-clicked since the last frame.
 pub fn poll_restore(ctx: &egui::Context) {
+    if imp::take_exit() {
+        imp::remove_icon();
+        ctx.send_viewport_cmd(ViewportCommand::Close);
+        return;
+    }
     if imp::take_restore() {
         imp::remove_icon();
         ctx.send_viewport_cmd(ViewportCommand::Visible(true));
@@ -68,6 +73,9 @@ mod imp {
     const NIF_TIP: u32 = 0x4;
     const WM_APP: u32 = 0x8000;
     const WM_LBUTTONDBLCLK: u32 = 0x0203;
+    const WM_RBUTTONUP: u32 = 0x0205;
+    const TPM_RETURNCMD: u32 = 0x0100;
+    const TPM_RIGHTBUTTON: u32 = 0x0002;
     const TRAY_MESSAGE: u32 = WM_APP + 1;
     const HWND_MESSAGE: isize = -3;
     const TRAY_ID: u32 = 1;
@@ -154,6 +162,13 @@ mod imp {
         ) -> Hwnd;
         fn DefWindowProcW(hwnd: Hwnd, msg: u32, wparam: usize, lparam: isize) -> isize;
         fn GetMessageW(msg: *mut Msg, hwnd: Hwnd, min: u32, max: u32) -> i32;
+        fn PostMessageW(hwnd: Hwnd, msg: u32, wparam: usize, lparam: isize) -> i32;
+        fn GetCursorPos(point: *mut Point) -> i32;
+        fn SetForegroundWindow(hwnd: Hwnd) -> i32;
+        fn CreatePopupMenu() -> Hmenu;
+        fn AppendMenuW(menu: Hmenu, flags: u32, id: usize, text: *const u16) -> i32;
+        fn TrackPopupMenu(menu: Hmenu, flags: u32, x: i32, y: i32, reserved: i32, hwnd: Hwnd, rect: *const core::ffi::c_void) -> i32;
+        fn DestroyMenu(menu: Hmenu) -> i32;
         fn TranslateMessage(msg: *const Msg) -> i32;
         fn DispatchMessageW(msg: *const Msg) -> isize;
     }
@@ -165,6 +180,7 @@ mod imp {
 
     static STARTED: Once = Once::new();
     static RESTORE: AtomicBool = AtomicBool::new(false);
+    static EXIT: AtomicBool = AtomicBool::new(false);
     static WINDOW: AtomicIsize = AtomicIsize::new(0);
 
     fn wide(text: &str) -> Vec<u16> {
@@ -198,9 +214,41 @@ mod imp {
     }
 
     unsafe extern "system" fn wnd_proc(hwnd: Hwnd, msg: u32, wparam: usize, lparam: isize) -> isize {
-        if msg == TRAY_MESSAGE && (lparam as u32 & 0xffff) == WM_LBUTTONDBLCLK {
-            RESTORE.store(true, Ordering::SeqCst);
-            return 0;
+        if msg == TRAY_MESSAGE {
+            match lparam as u32 & 0xffff {
+                WM_LBUTTONDBLCLK => {
+                    RESTORE.store(true, Ordering::SeqCst);
+                    return 0;
+                }
+                WM_RBUTTONUP => {
+                    let mut at = Point { x: 0, y: 0 };
+                    GetCursorPos(&mut at);
+                    let menu = CreatePopupMenu();
+                    if menu != 0 {
+                        AppendMenuW(menu, 0, 1, wide("Open Pakua").as_ptr());
+                        AppendMenuW(menu, 0, 2, wide("Exit").as_ptr());
+                        SetForegroundWindow(hwnd);
+                        let picked = TrackPopupMenu(
+                            menu,
+                            TPM_RETURNCMD | TPM_RIGHTBUTTON,
+                            at.x,
+                            at.y,
+                            0,
+                            hwnd,
+                            std::ptr::null(),
+                        );
+                        DestroyMenu(menu);
+                        PostMessageW(hwnd, 0, 0, 0);
+                        match picked {
+                            1 => RESTORE.store(true, Ordering::SeqCst),
+                            2 => EXIT.store(true, Ordering::SeqCst),
+                            _ => {}
+                        }
+                    }
+                    return 0;
+                }
+                _ => {}
+            }
         }
         DefWindowProcW(hwnd, msg, wparam, lparam)
     }
@@ -283,6 +331,10 @@ mod imp {
     pub fn take_restore() -> bool {
         RESTORE.swap(false, Ordering::SeqCst)
     }
+
+    pub fn take_exit() -> bool {
+        EXIT.swap(false, Ordering::SeqCst)
+    }
 }
 
 #[cfg(not(windows))]
@@ -291,6 +343,9 @@ mod imp {
     pub fn add_icon() {}
     pub fn remove_icon() {}
     pub fn take_restore() -> bool {
+        false
+    }
+    pub fn take_exit() -> bool {
         false
     }
 }
