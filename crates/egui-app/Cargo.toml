@@ -30,6 +30,8 @@ image = { version = "0.25", default-features = false, features = ["png"] }
 [target.'cfg(windows)'.dependencies]
 swiftget-engine = { path = "../engine", optional = true }
 tokio = { version = "1", features = ["rt-multi-thread"], optional = true }
+# the Add Torrent file picker: the same dialog crate Program A uses
+rfd = "0.15"
 
 [features]
 # Run on Program A's real engine (its `Manager`). Needs this crate to sit at

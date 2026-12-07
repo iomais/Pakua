@@ -246,6 +246,8 @@ pub struct Skin {
     sort: (Col, bool),
     selected: Option<u64>,
     open_menu: Option<usize>,
+    /// the open menu popup rect, so a press outside it can close the menu
+    menu_popup: Option<egui::Rect>,
     show_tree: bool,
     show_statusbar: bool,
     hits: Vec<(Rect, Hot)>,
@@ -297,6 +299,7 @@ impl Skin {
             sort: (Col::Added, true),
             selected: None,
             open_menu: opts.open_menu,
+            menu_popup: None,
             show_tree: true,
             show_statusbar: true,
             hits: Vec::new(),
@@ -563,16 +566,34 @@ impl Skin {
             self.paint_menu(ctx, &p, mb, open);
         }
 
+        // Escape closes an open menu
+        if self.open_menu.is_some() && ctx.input(|i| i.key_pressed(egui::Key::Escape)) {
+            self.open_menu = None;
+        }
+
         if clicked {
             // hit-test the frame that is on screen right now: a click can
             // arrive without a hover frame before it (first click after the
-            // window takes focus), and last frame's rects may be gone
+            // window takes focus), and last frame's rects may be gone.
+            // The result always REPLACES the hovered target: a stale hover
+            // kept the menu open and re-fired the item it was last over.
+            let mut dismissed = false;
             if let Some(pp) = ptr.or_else(|| ctx.input(|i| i.pointer.interact_pos())) {
                 // topmost wins: the popup is painted last, so it is tested
                 // first, and a menu item is not shadowed by the toolbar under it
-                if let Some((_, h)) = self.hits.iter().rev().find(|(r, _)| r.contains(pp)) {
-                    self.hot = Some(*h);
+                self.hot = self.hits.iter().rev().find(|(r, _)| r.contains(pp)).map(|(_, h)| *h);
+                // a press outside the open popup closes it, and is spent on that
+                // close: it must not also press whatever sat underneath
+                if self.open_menu.is_some() {
+                    let inside = self.menu_popup.map(|r| r.contains(pp)).unwrap_or(false);
+                    if !inside && !matches!(self.hot, Some(Hot::Menu(_))) {
+                        dismissed = true;
+                        self.open_menu = None;
+                    }
                 }
+            }
+            if dismissed {
+                self.hot = None;
             }
             self.diag.last_click = self.hot.map(|h| format!("{h:?}")).unwrap_or_else(|| "none".to_string());
             let line = self.diag_line(ctx, full, ptr);
@@ -623,10 +644,16 @@ impl Skin {
                 let p2 = ui.painter().clone();
                 let bar = Rect::from_min_size(r.min, Vec2::new(r.width(), crate::sched::CAPTION_H));
                 caption_behavior(ui, bar, true);
-                caption_act(ui.ctx(), bar);
+                if let Some(which) = caption_act(ui.ctx(), bar) {
+                    if which == 2 {
+                        close = true;
+                    } else {
+                        caption_command(ui.ctx(), which);
+                    }
+                }
                 let hits = crate::sched::paint(ui.ctx(), &p2, r, &pal, &met, &st, &queues);
                 let c = ui.ctx().clone();
-                if c.input(|i| i.key_pressed(egui::Key::Escape)) {
+                if c.input(|i| i.key_pressed(egui::Key::Escape)) || c.input(|i| i.viewport().close_requested()) {
                     close = true;
                 }
                 if let Some(pos) = c.input(|i| i.pointer.interact_pos()) {
@@ -695,10 +722,16 @@ impl Skin {
                 let p2 = ui.painter().clone();
                 let bar = Rect::from_min_size(r.min, Vec2::new(r.width(), crate::options::CAPTION_H));
                 caption_behavior(ui, bar, true);
-                caption_act(ui.ctx(), bar);
+                if let Some(which) = caption_act(ui.ctx(), bar) {
+                    if which == 2 {
+                        close = true;
+                    } else {
+                        caption_command(ui.ctx(), which);
+                    }
+                }
                 let hits = crate::options::paint(ui.ctx(), &p2, r, &pal, &met, &st);
                 let c = ui.ctx().clone();
-                if c.input(|i| i.key_pressed(egui::Key::Escape)) {
+                if c.input(|i| i.key_pressed(egui::Key::Escape)) || c.input(|i| i.viewport().close_requested()) {
                     close = true;
                 }
                 if let Some(pos) = c.input(|i| i.pointer.interact_pos()) {
@@ -765,7 +798,13 @@ impl Skin {
                 let p2 = ui.painter().clone();
                 let bar = Rect::from_min_size(r.min, Vec2::new(r.width(), crate::addurl::CAPTION_H));
                 caption_behavior(ui, bar, true);
-                caption_act(&c, bar);
+                if let Some(which) = caption_act(&c, bar) {
+                    if which == 2 {
+                        close = true;
+                    } else {
+                        caption_command(&c, which);
+                    }
+                }
                 let acts = crate::addurl::paint(&c, &p2, r, &st, &pal, &met);
 
                 // the address box is a real text field laid over the painted one
@@ -775,11 +814,14 @@ impl Skin {
                             .max_rect(*box_rect)
                             .layout(egui::Layout::left_to_right(egui::Align::Center)),
                     );
+                    // stop the text before the painted history arrow at the end,
+                    // or the last characters run under it
+                    let edit_w = (box_rect.width() - 26.0).max(40.0);
                     let edit = egui::TextEdit::singleline(&mut st.url)
                         .frame(egui::Frame::NONE)
-                        .desired_width(box_rect.width())
+                        .desired_width(edit_w)
                         .margin(egui::Margin::symmetric(4, 2));
-                    let resp = field_ui.add_sized([box_rect.width(), box_rect.height()], edit);
+                    let resp = field_ui.add_sized([edit_w, box_rect.height()], edit);
                     // take the keyboard as soon as the dialog is up
                     if c.memory(|m| m.focused()).is_none() {
                         resp.request_focus();
@@ -861,7 +903,9 @@ impl Skin {
                     caption_behavior(ui, bar, true);
                     caption_act(ui.ctx(), bar);
                     crate::progress::paint(ui.ctx(), &p2, r, &rec, &store, &pal, &met);
-                    if ui.ctx().input(|i| i.key_pressed(egui::Key::Escape)) {
+                    if ui.ctx().input(|i| i.key_pressed(egui::Key::Escape))
+                        || ui.ctx().input(|i| i.viewport().close_requested())
+                    {
                         close = true;
                     }
                 });
@@ -1254,6 +1298,25 @@ impl Skin {
         use crate::commands::Cmd;
         match cmd {
             Cmd::AddUrl => self.addurl_open = true,
+            Cmd::AddTorrent => {
+                // A's own torrent path: a .torrent file (or a magnet link)
+                // handed to the manager as a download, which sorts out the kind
+                #[cfg(windows)]
+                {
+                    if let Some(p) = rfd::FileDialog::new().add_filter("Torrent", &["torrent"]).pick_file() {
+                        self.diag.write(&format!("add torrent file {}", p.display()));
+                        if let Some(l) = &self.live {
+                            l.add(&p.to_string_lossy());
+                        }
+                    }
+                }
+                // no native picker off Windows: the address dialog takes the
+                // path or a magnet link and routes it through the same call
+                #[cfg(not(windows))]
+                {
+                    self.addurl_open = true;
+                }
+            }
             Cmd::Options => {
                 self.options_open = true;
                 // read A's own values, so the boxes show what is really set
@@ -1313,6 +1376,7 @@ impl Skin {
         let w = 196.0;
         let h: f32 = items.iter().map(|it| if it.0 == "-" { 7.0 } else { 22.0 }).sum::<f32>() + 4.0;
         let pop = Rect::from_min_size(Pos2::new(x, mb.bottom()), Vec2::new(w, h));
+        self.menu_popup = Some(pop);
         p.rect_filled(pop, CornerRadius::ZERO, pal.menu);
         p.rect_stroke(pop, CornerRadius::ZERO, Stroke::new(1.0, pal.menu_border), StrokeKind::Inside);
         let mut y = pop.top() + 2.0;
@@ -1329,6 +1393,22 @@ impl Skin {
             self.hits.push((row, Hot::MenuItem(i)));
             if self.hot == Some(Hot::MenuItem(i)) && *enabled {
                 p.rect_filled(row, CornerRadius::same(4), pal.menu_hot);
+            }
+            let checked = match (open, *label) {
+                (3, "Categories") => self.show_tree,
+                (3, "Status Bar") => self.show_statusbar,
+                _ => false,
+            };
+            if checked {
+                let c = Pos2::new(row.left() + 12.0, row.center().y);
+                let pts = vec![
+                    Pos2::new(c.x - 4.0, c.y),
+                    Pos2::new(c.x - 1.0, c.y + 3.0),
+                    Pos2::new(c.x + 4.5, c.y - 3.5),
+                ];
+                for seg in pts.windows(2) {
+                    p.line_segment([seg[0], seg[1]], Stroke::new(1.6, pal.menu_text));
+                }
             }
             let color = if *enabled { pal.menu_text } else { pal.menu_text_disabled };
             self.label(ctx, p, Pos2::new(row.left() + 26.0, row.center().y - 7.0), label, self.met.font_ui, color, false);
@@ -1354,7 +1434,13 @@ impl eframe::App for Skin {
         let bar = Rect::from_min_size(full.min, Vec2::new(full.width(), cap_h));
         caption_behavior(ui, bar, self.opts.window == Win::Main);
         if self.opts.window != Win::Main {
-            caption_act(&ctx, bar);
+            if let Some(which) = caption_act(&ctx, bar) {
+                caption_command(&ctx, which);
+            }
+        }
+        if self.opts.window == Win::Main {
+            // the main window is the one B lets you resize by its border
+            resize_behavior(ui, full);
         }
         self.render(&ctx, full, painter);
     }
@@ -1570,7 +1656,8 @@ pub fn caption_behavior(ui: &mut egui::Ui, bar: Rect, resizable: bool) {
             ctx.set_cursor_icon(egui::CursorIcon::Default);
         }
     }
-    let drag = Rect::from_min_max(bar.min, Pos2::new(btns[0].left(), bar.bottom()));
+    // the outer 6px stays free: that band is the window's own resize border
+    let drag = Rect::from_min_max(Pos2::new(bar.left() + 6.0, bar.top() + 6.0), Pos2::new(btns[0].left(), bar.bottom()));
     let resp = ui.interact(drag, ui.id().with("pakua-caption"), egui::Sense::click_and_drag());
     if resp.drag_started() {
         ctx.send_viewport_cmd(egui::ViewportCommand::StartDrag);
@@ -1580,19 +1667,57 @@ pub fn caption_behavior(ui: &mut egui::Ui, bar: Rect, resizable: bool) {
     }
 }
 
-/// A press on one of the three caption buttons, acting on THIS viewport.
-pub fn caption_act(ctx: &egui::Context, bar: Rect) {
+/// A press on one of the three caption buttons: 0 minimize, 1 maximize, 2 close.
+/// The caller acts on it, so a child viewport can clear its own flag: sending
+/// Close alone would let the next frame rebuild the window it just closed.
+pub fn caption_act(ctx: &egui::Context, bar: Rect) -> Option<usize> {
     if !ctx.input(|i| i.pointer.primary_clicked()) {
+        return None;
+    }
+    let p = ctx.input(|i| i.pointer.interact_pos())?;
+    let btns = caption_buttons(bar);
+    btns.iter().position(|b| b.contains(p))
+}
+
+/// Do what a caption button means, on THIS viewport.
+pub fn caption_command(ctx: &egui::Context, which: usize) {
+    match which {
+        0 => ctx.send_viewport_cmd(egui::ViewportCommand::Minimized(true)),
+        1 => toggle_maximized(ctx),
+        _ => ctx.send_viewport_cmd(egui::ViewportCommand::Close),
+    }
+}
+
+/// The window's own resize border. `decorations(false)` means the OS draws no
+/// frame, so the edges and corners are hit areas that start a real resize, with
+/// the matching cursor over them.
+pub fn resize_behavior(ui: &mut egui::Ui, full: Rect) {
+    const B: f32 = 6.0;
+    let ctx = ui.ctx().clone();
+    let Some(p) = ctx.input(|i| i.pointer.hover_pos()) else { return };
+    if !full.contains(p) {
         return;
     }
-    let Some(p) = ctx.input(|i| i.pointer.interact_pos()) else { return };
-    let btns = caption_buttons(bar);
-    if btns[0].contains(p) {
-        ctx.send_viewport_cmd(egui::ViewportCommand::Minimized(true));
-    } else if btns[1].contains(p) {
-        toggle_maximized(ctx);
-    } else if btns[2].contains(p) {
-        ctx.send_viewport_cmd(egui::ViewportCommand::Close);
+    let west = p.x - full.left() <= B;
+    let east = full.right() - p.x <= B;
+    let north = p.y - full.top() <= B;
+    let south = full.bottom() - p.y <= B;
+    let hit = match (north, south, west, east) {
+        (true, _, true, _) => Some((egui::ResizeDirection::NorthWest, egui::CursorIcon::ResizeNwSe)),
+        (true, _, _, true) => Some((egui::ResizeDirection::NorthEast, egui::CursorIcon::ResizeNeSw)),
+        (_, true, true, _) => Some((egui::ResizeDirection::SouthWest, egui::CursorIcon::ResizeNeSw)),
+        (_, true, _, true) => Some((egui::ResizeDirection::SouthEast, egui::CursorIcon::ResizeNwSe)),
+        (true, _, _, _) => Some((egui::ResizeDirection::North, egui::CursorIcon::ResizeVertical)),
+        (_, true, _, _) => Some((egui::ResizeDirection::South, egui::CursorIcon::ResizeVertical)),
+        (_, _, true, _) => Some((egui::ResizeDirection::West, egui::CursorIcon::ResizeHorizontal)),
+        (_, _, _, true) => Some((egui::ResizeDirection::East, egui::CursorIcon::ResizeHorizontal)),
+        _ => None,
+    };
+    if let Some((dir, icon)) = hit {
+        ctx.set_cursor_icon(icon);
+        if ctx.input(|i| i.pointer.any_pressed()) {
+            ctx.send_viewport_cmd(egui::ViewportCommand::BeginResize(dir));
+        }
     }
 }
 

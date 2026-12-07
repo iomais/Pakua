@@ -31,10 +31,13 @@ jobs:
       - name: Installer
         shell: pwsh
         run: |
+          # the installed version is the tag it came from
+          $ver = "${{ github.ref_name }}".TrimStart('v')
+          if (-not $ver) { $ver = "dev" }
           Copy-Item target\release\pakua-egui.exe crates\egui-app\ -Force
           Copy-Item target\release\pakua-host.exe crates\egui-app\ -Force
           Push-Location crates\egui-app
-          & "${env:ProgramFiles(x86)}\NSIS\makensis.exe" installer.nsi
+          & "${env:ProgramFiles(x86)}\NSIS\makensis.exe" /DAPPVER=$ver installer.nsi
           Pop-Location
 
       - uses: actions/upload-artifact@v4
