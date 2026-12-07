@@ -50,6 +50,7 @@ fn cmd_of_label(label: &str) -> Option<crate::commands::Cmd> {
     Some(match label {
         "Add URL…" | "New Download…" => Cmd::AddUrl,
         "Add Torrent…" => Cmd::AddTorrent,
+        "Add to browser…" => Cmd::AddToBrowser,
         "Batch Download…" => Cmd::AddBatch,
         "Grabber…" => Cmd::Grabber,
         "Scheduler…" => Cmd::Scheduler,
@@ -1330,6 +1331,7 @@ impl Skin {
                 }
             }
             Cmd::Scheduler => self.sched_open = true,
+            Cmd::AddToBrowser => crate::nativehost::add_to_browser(ctx),
             Cmd::Quit => ctx.send_viewport_cmd(egui::ViewportCommand::Close),
             _ => {}
         }
@@ -1456,6 +1458,7 @@ fn menu_items(menu: usize) -> &'static [(&'static str, bool)] {
             ("-", false),
             ("Grabber…", true),
             ("Scheduler…", true),
+            ("Add to browser…", true),
         ],
         1 => &[
             ("New Download…", true),

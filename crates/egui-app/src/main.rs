@@ -7,7 +7,7 @@
 #![cfg_attr(all(windows, not(debug_assertions)), windows_subsystem = "windows")]
 
 
-use pakua_egui::{app, bridge, engine, extension, model};
+use pakua_egui::{app, bridge, engine, extension, model, nativehost};
 use std::path::PathBuf;
 
 fn main() -> eframe::Result {
@@ -24,6 +24,14 @@ fn main() -> eframe::Result {
         let _ = bridge::start(engine::config_json);
         // the add-in next to the program, with its key: no pairing detour
         let _ = extension::install();
+        // the helper the browsers can start themselves, and the browsers told
+        // where it is (off the start path: it writes files and runs reg.exe)
+        {
+            let dir = engine::data_dir();
+            std::thread::spawn(move || {
+                let _ = nativehost::install(&dir);
+            });
+        }
     }
     let mut args = std::env::args().skip(1);
     while let Some(a) = args.next() {

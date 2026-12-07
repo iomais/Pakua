@@ -13,6 +13,7 @@
 pub enum Cmd {
     AddUrl,
     AddTorrent,
+    AddToBrowser,
     Resume,
     Stop,
     StopAll,
@@ -46,6 +47,7 @@ impl Cmd {
         match self {
             Cmd::AddUrl => "add_url",
             Cmd::AddTorrent => "add_torrent",
+            Cmd::AddToBrowser => "add_to_browser",
             Cmd::Resume => "resume",
             Cmd::Stop => "cancel_download",
             Cmd::StopAll => "stop_all",

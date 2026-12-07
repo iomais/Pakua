@@ -14,6 +14,7 @@ pub mod engine;
 pub mod extension;
 pub mod icons;
 pub mod model;
+pub mod nativehost;
 pub mod options;
 pub mod progress;
 pub mod sched;
