@@ -253,3 +253,15 @@ mod tests {
         );
     }
 }
+
+/// A folder picker for the "Save to" box. Same dialog crate the message boxes
+/// use, so it needs the same platform gate.
+#[cfg(windows)]
+pub fn pick_folder() -> Option<std::path::PathBuf> {
+    rfd::FileDialog::new().pick_folder()
+}
+
+#[cfg(not(windows))]
+pub fn pick_folder() -> Option<std::path::PathBuf> {
+    None
+}

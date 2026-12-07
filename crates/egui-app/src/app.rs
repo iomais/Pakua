@@ -1098,10 +1098,10 @@ impl Skin {
             let mut close = false;
             let mut submit: Option<String> = None;
             let vb = egui::ViewportBuilder::default()
-                .with_inner_size([560.0, 118.0])
+                .with_inner_size([560.0, 150.0])
                 .with_decorations(false)
                 .with_title("Enter new address to download");
-            let vb = centred_on_main(ctx, vb, [560.0, 118.0]);
+            let vb = centred_on_main(ctx, vb, [560.0, 150.0]);
             // Everything a click can land on is decided INSIDE this closure:
             // that is the child viewport's own input. Reading the pointer after
             // the closure reads the parent window's pointer, which never sees a
@@ -1146,6 +1146,21 @@ impl Skin {
                     }
                 }
 
+                // the Save to box is a real text field too
+                if let Some((box_rect, _)) = acts.iter().find(|(_, a)| matches!(a, crate::addurl::Act::SaveTo)) {
+                    let mut field_ui = ui.new_child(
+                        egui::UiBuilder::new()
+                            .max_rect(*box_rect)
+                            .layout(egui::Layout::left_to_right(egui::Align::Center)),
+                    );
+                    let edit_w = (box_rect.width() - 10.0).max(40.0);
+                    let edit = egui::TextEdit::singleline(&mut st.save_to)
+                        .frame(egui::Frame::NONE)
+                        .desired_width(edit_w)
+                        .margin(egui::Margin::symmetric(4, 2));
+                    field_ui.add_sized([edit_w, box_rect.height()], edit);
+                }
+
                 // the caption's own X
                 let cross = egui::Rect::from_center_size(
                     egui::Pos2::new(r.right() - 16.0, r.top() + 12.0),
@@ -1169,6 +1184,11 @@ impl Skin {
                             }
                             match act {
                                 crate::addurl::Act::Auth => st.auth = !st.auth,
+                                crate::addurl::Act::Browse => {
+                                    if let Some(dir) = crate::nativehost::pick_folder() {
+                                        st.save_to = dir.display().to_string();
+                                    }
+                                }
                                 crate::addurl::Act::Cancel => close = true,
                                 crate::addurl::Act::Ok => {
                                     if st.url.trim().is_empty() {
@@ -1195,7 +1215,9 @@ impl Skin {
                     let dup = l.find_url(&url);
                     if !dup || confirm_duplicate() {
                         let name = if dup { numbered_name(&url, &self.store.records) } else { None };
-                        l.add_named(&url, name);
+                        let to = self.addurl.save_to.trim().to_string();
+                        let dir = if to.is_empty() { None } else { Some(std::path::PathBuf::from(to)) };
+                        l.add_named_to(&url, name, dir);
                     }
                 }
                 // the download window comes back to the front and stays there

@@ -186,6 +186,25 @@ mod win {
             Some(id)
         }
 
+        /// Add with a name and a folder of our own (Add URL's "Save to").
+        /// The folder does not have to exist: the engine creates it when the
+        /// download starts.
+        pub fn add_named_to(
+            &self,
+            url: &str,
+            name: Option<String>,
+            dir: Option<std::path::PathBuf>,
+        ) -> Option<DownloadId> {
+            let url = url.trim();
+            if url.is_empty() {
+                return None;
+            }
+            let req = em::NewDownload { url: url.to_string(), file_name: name, save_dir: dir, ..Default::default() };
+            let id = self.mgr.add(req);
+            self.mgr.start(id);
+            Some(id)
+        }
+
         /// Is this address already in the list?
         pub fn find_url(&self, url: &str) -> bool {
             self.mgr.find_url(url.trim()).is_some()
@@ -279,6 +298,14 @@ impl EngineLink {
         (Vec::new(), Vec::new())
     }
     pub fn add(&self, _url: &str) -> Option<DownloadId> {
+        None
+    }
+    pub fn add_named_to(
+        &self,
+        _url: &str,
+        _name: Option<String>,
+        _dir: Option<std::path::PathBuf>,
+    ) -> Option<DownloadId> {
         None
     }
     pub fn add_named(&self, _url: &str, _name: Option<String>) -> Option<DownloadId> {

@@ -9,7 +9,7 @@ use crate::theme::{Metrics, Palette};
 use egui::{Color32, CornerRadius, Painter, Pos2, Rect, Stroke, StrokeKind, Vec2};
 
 const W: f32 = 560.0;
-const H: f32 = 118.0;
+const H: f32 = 150.0;
 pub const CAPTION_H: f32 = 25.0;
 
 /// What the box holds (A's fields, as text until OK builds a `NewDownload`).
@@ -19,6 +19,10 @@ pub struct AddUrl {
     pub auth: bool,
     pub login: String,
     pub password: String,
+    /// The folder this one download goes to. Empty means the folder set in
+    /// Options; it does not have to exist yet, the program creates it when the
+    /// download starts.
+    pub save_to: String,
     pub error: Option<String>,
 }
 
@@ -36,6 +40,9 @@ struct L {
     login: Rect,
     password_label: Pos2,
     password: Rect,
+    save_label: Pos2,
+    save: Rect,
+    browse: Rect,
     ok: Rect,
     cancel: Rect,
 }
@@ -51,6 +58,9 @@ fn layout() -> L {
         login: r(116.0, 55.0, 117.0, 23.0),
         password_label: Pos2::new(289.0, 69.0),
         password: r(342.0, 55.0, 113.0, 23.0),
+        save_label: Pos2::new(12.0, 108.0),
+        save: r(68.0, 94.0, 396.0, 21.0),
+        browse: r(470.0, 94.0, 84.0, 21.0),
         ok: r(475.0, 12.0, 79.0, 19.0),
         cancel: r(475.0, 40.0, 79.0, 21.0),
     }
@@ -141,6 +151,23 @@ pub fn paint(
     );
     field(ctx, p, rc(l.password), &st.password, dim, pal, met, false);
 
+    // Save to: the folder for this one download. The box is painted here and
+    // the live text widget sits on top of it, as with the address.
+    text_at(ctx, p, at(Pos2::new(l.save_label.x, l.save_label.y - 11.0)), "Save to", met.font_ui, pal.text, false);
+    field(ctx, p, rc(l.save), "", false, pal, met, false);
+    if st.save_to.trim().is_empty() {
+        text_at(
+            ctx,
+            p,
+            at(Pos2::new(l.save.left() + 6.0, l.save.top() + 3.0)),
+            "the folder set in Options",
+            met.font_ui,
+            pal.text_disabled,
+            false,
+        );
+    }
+    button(ctx, p, rc(l.browse), "Browse\u{2026}", false, pal, met);
+
     if let Some(err) = &st.error {
         text_at(ctx, p, at(Pos2::new(140.0, 38.0)), err, met.font_ui, pal.error, false);
     }
@@ -152,6 +179,8 @@ pub fn paint(
         (rc(l.address), Act::Address),
         (rc(l.login), Act::Login),
         (rc(l.password), Act::Password),
+        (rc(l.save), Act::SaveTo),
+        (rc(l.browse), Act::Browse),
     ]
 }
 
@@ -164,6 +193,8 @@ pub enum Act {
     Address,
     Login,
     Password,
+    SaveTo,
+    Browse,
 }
 
 fn field(

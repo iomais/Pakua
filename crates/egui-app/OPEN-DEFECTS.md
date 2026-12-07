@@ -79,12 +79,15 @@ Still open:
   refusal is ours: the Save to page shows A's folder read-only and its Browse
   button is still an `Act::Info` stub. Needs: an editable path field, no
   existence check, and the chain created at start.
-- **A save path inside the Add URL box.** He wants to choose the folder per
-  download without opening Options. B's box has no such field, so this is a
-  deliberate departure from B's layout: one extra row ("Save to" + path field +
-  Browse…) and the dialog grows from 560x118 to about 560x150. The value goes
-  into that one `NewDownload`, prefilled from Options each time the box opens
-  unless he says he wants the last one remembered.
+- **A save path inside the Add URL box.** Done on main: the box is now
+  560x150 with a "Save to" row (path field + Browse…), empty meaning "the
+  folder set in Options", and the value goes into that one `NewDownload`
+  through `add_named_to`, so the engine creates the folder chain at start.
+  Verified: the dialog renders at the new size, centred on the main window,
+  with the row in place. NOT verified here: typing into the field and the
+  Browse dialog, because the test display has no window manager (keyboard
+  focus cannot be given). The field uses the same overlay pattern as the
+  address box, which does work.
 
 Kept here so the list survives between runs. No release is built from this
 file; a release only happens when the user says so.
