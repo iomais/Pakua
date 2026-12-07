@@ -89,6 +89,41 @@ Still open:
   focus cannot be given). The field uses the same overlay pattern as the
   address box, which does work.
 
+## The list he gave on v0.1.11 (state on main, 2026-12-07 late)
+
+Done on main, verified in a live run:
+1. The progress window's three tabs switch. Speed Limiter and Options on
+   completion show the live value that belongs to them; the speed-limit control
+   is not settable there yet (the engine exposes no setter through the port).
+5. "Add to browser…" writes the folder path straight to the Windows clipboard
+   before the message box opens, and the box shows the path if that fails.
+8. The list's horizontal bar follows a drag with a quarter of the easing it had
+   (one repaint per frame while dragging).
+
+Also on main: Add URL's own Save to row (per-download folder, created at start
+if missing), dialogs centred and clamped inside the main window, and the
+settings bridge now carries the download folder both ways so the Save to page
+can really write it.
+
+Still open:
+2. The progress window's own scroll bar (the segment table's) does not move.
+3. Minimize to the notification area, double-click a tray icon to restore.
+4. The Server column shows a placeholder instead of the real host and country.
+6. Options "Save to" is read-only and its Browse only shows a message. The
+   bridge for it exists now (EngineSettings::download_dir, applied through
+   A's own save path); what is missing is the editable field and the picker.
+7. "Add URL → OK sometimes does not start" still needs his `pakua-diag.log`.
+
+## Building: Actions stopped starting (2026-12-07 late)
+
+v0.1.12 (commit 2611495) is tagged and pushed, but GitHub created no workflow
+run for it, and the two earlier v0.1.12 tag pushes both ended in
+`startup_failure` with no jobs. v0.1.11 built from the same workflow minutes
+earlier and nothing in `.github/` changed, so it is the repository's Actions
+settings or the account's Actions minutes, not the YAML. The push token cannot
+read either (403 on `actions/permissions` and on the billing endpoint). A
+manual `workflow_dispatch` run of `windows-build` settles which.
+
 Kept here so the list survives between runs. No release is built from this
 file; a release only happens when the user says so.
 
