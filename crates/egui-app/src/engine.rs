@@ -23,6 +23,8 @@ pub use win::EngineLink;
 #[derive(Clone, Debug)]
 pub struct EngineSettings {
     pub user_agent: String,
+    /// Where new downloads go. Empty means "leave A's own folder alone".
+    pub download_dir: std::path::PathBuf,
     pub show_complete_dialog: bool,
     pub clipboard_monitor: bool,
     pub connections: u32,
@@ -38,6 +40,7 @@ impl Default for EngineSettings {
     fn default() -> Self {
         EngineSettings {
             user_agent: String::new(),
+            download_dir: std::path::PathBuf::new(),
             show_complete_dialog: true,
             clipboard_monitor: false,
             connections: 8,
@@ -246,6 +249,7 @@ mod win {
                 category_folders: s.category_folders,
                 show_progress_window: s.show_progress_window,
                 browser_port: s.browser_port,
+                download_dir: s.download_dir.clone(),
             }
         }
 
@@ -253,6 +257,11 @@ mod win {
         pub fn apply_settings(&self, e: &EngineSettings) -> bool {
             let mut s = self.mgr.settings();
             s.user_agent = e.user_agent.clone();
+            // only when the dialog actually carries a folder: an empty value
+            // must never wipe A's own choice
+            if !e.download_dir.as_os_str().is_empty() {
+                s.download_dir = e.download_dir.clone();
+            }
             s.show_complete_dialog = e.show_complete_dialog;
             s.clipboard_monitor = e.clipboard_monitor;
             s.connections = e.connections;

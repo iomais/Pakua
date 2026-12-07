@@ -617,10 +617,13 @@ impl Skin {
                 self.hbar_drag = false;
             }
             if self.hbar_drag {
+                // the bar follows the pointer itself: no easing, no snapping,
+                // and a repaint every frame so it cannot lag behind the drag
                 if let Some(p) = pos {
                     let frac = ((p.x - bar.left()) / bar.width().max(1.0)).clamp(0.0, 1.0);
                     self.hscroll = frac * max_off;
                 }
+                ctx.request_repaint();
             }
         }
         let wheel = ctx.input(|i| i.smooth_scroll_delta.y);
