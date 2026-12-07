@@ -67,7 +67,8 @@ pub fn paint(
     store: &Store,
     pal: &Palette,
     met: &Metrics,
-) {
+    cur_tab: usize,
+) -> Vec<(Rect, usize)> {
     let pct = rec.progress().unwrap_or(0.0) * 100.0;
     crate::app::paint_caption(ctx, p, Rect::from_min_size(r.min, Vec2::new(r.width(), CAPTION_H)), &format!("{}% {}", pct as u32, rec.file_name), pal, met, None);
 
@@ -77,11 +78,13 @@ pub fn paint(
     // ---- the tabs ----
     let tab_y = top + 12.0;
     let mut x = r.left() + 24.0;
+    let mut hits: Vec<(Rect, usize)> = Vec::new();
     for (i, name) in ["Download status", "Speed Limiter", "Options on completion"].iter().enumerate() {
         let g = galley(ctx, name, met.font_ui, false);
         let w = g.size().x + 18.0;
         let tab = Rect::from_min_size(Pos2::new(x, tab_y), Vec2::new(w, 20.0));
-        let active = i == 0;
+        let active = i == cur_tab;
+        hits.push((tab, i));
         p.rect_filled(tab, CornerRadius::ZERO, if active { Color32::WHITE } else { pal.subtle_hot });
         p.rect_stroke(tab, CornerRadius::ZERO, Stroke::new(1.0, Color32::from_rgb(0xdc, 0xdc, 0xdc)), StrokeKind::Inside);
         p.galley(Pos2::new(tab.center().x - g.size().x * 0.5, tab.center().y - g.size().y * 0.5), g, pal.text);
@@ -92,6 +95,48 @@ pub fn paint(
         [Pos2::new(r.left() + 24.0, tab_line), Pos2::new(r.right() - 24.0, tab_line)],
         Stroke::new(1.0, Color32::from_rgb(0xdc, 0xdc, 0xdc)),
     );
+
+    if cur_tab != 0 {
+        // The other two tabs: their own page, showing the live value that
+        // belongs to it, so switching tabs is never a dead click.
+        let body = Rect::from_min_max(
+            Pos2::new(r.left() + 14.0, tab_line + 10.0),
+            Pos2::new(r.right() - 14.0, r.bottom() - 14.0),
+        );
+        p.rect_filled(body, CornerRadius::ZERO, pal.window);
+        let speed = store.speed(rec.id);
+        let tx = body.left() + 10.0;
+        let mut y = body.top() + 6.0;
+        let put = |ctx: &egui::Context, p: &Painter, yy: f32, text: &str, color: Color32| {
+            crate::app::text_at(ctx, p, Pos2::new(tx, yy), text, met.font_ui, color, false);
+        };
+        if cur_tab == 1 {
+            put(ctx, p, y, "Speed Limiter", pal.text);
+            y += 23.0;
+            let rate = speed.map(model::fmt_speed).unwrap_or_else(|| "\u{2014}".into());
+            put(ctx, p, y, &format!("Transfer rate now: {rate}"), pal.text);
+            y += 19.0;
+            put(ctx, p, y, "Limit for this download: none set", pal.text);
+            y += 19.0;
+            put(ctx, p, y, "The limit for every download is set in Options, Connection.", pal.text_disabled);
+        } else {
+            put(ctx, p, y, "Options on completion", pal.text);
+            y += 23.0;
+            put(ctx, p, y, &format!("Status: {}", rec.status.label()), pal.status_value);
+            y += 19.0;
+            put(ctx, p, y, &format!("Saved as: {}", rec.file_name), pal.text);
+            y += 19.0;
+            put(ctx, p, y, &format!("Folder: {}", rec.save_dir.display()), pal.text);
+            y += 19.0;
+            let line = if !rec.status.is_running() {
+                "Finished. The complete-download dialog is set in Options, Downloads."
+            } else {
+                "Still running, so nothing on this page applies yet."
+            };
+            put(ctx, p, y, line, pal.text_disabled);
+        }
+        return hits;
+    }
 
     // ---- the fields ----
     let mut y = tab_line + 10.0;
@@ -253,4 +298,5 @@ pub fn paint(
     let thumb = Rect::from_min_size(Pos2::new(sb.left() + 4.0, sb.top() + 4.0), Vec2::new(5.0, (sb.height() * 0.55).max(18.0)));
     p.rect_filled(thumb, CornerRadius::same(2), Color32::from_rgb(0x9a, 0x9a, 0x9a));
     let _ = Align2::LEFT_TOP;
+    hits
 }

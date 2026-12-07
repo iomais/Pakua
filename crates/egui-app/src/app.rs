@@ -286,6 +286,8 @@ pub struct Skin {
     /// the list's bottom scroll bar: its rect and how far it can travel
     hbar: Option<(Rect, f32)>,
     hbar_drag: bool,
+    /// Which tab the progress window shows (0 status, 1 speed, 2 completion).
+    prog_tab: usize,
     frames: u64,
     opts: Options,
     progress_open: Option<u64>,
@@ -343,6 +345,7 @@ impl Skin {
             vscroll: 0.0,
             hbar: None,
             hbar_drag: false,
+            prog_tab: 0,
             frames: 0,
             opts,
             progress_open: None,
@@ -587,7 +590,7 @@ impl Skin {
                 .or_else(|| self.store.records.first())
                 .cloned();
             if let Some(rec) = rec {
-                crate::progress::paint(ctx, &p, full, &rec, &self.store, &self.pal, &self.met);
+                let _ = crate::progress::paint(ctx, &p, full, &rec, &self.store, &self.pal, &self.met, self.prog_tab);
             } else {
                 p.rect_filled(full, CornerRadius::ZERO, pal.window);
             }
@@ -1252,19 +1255,32 @@ impl Skin {
                     .with_decorations(false)
                     .with_title("Pakua");
                 let vb = centred_on_main(ctx, vb, [546.0, 442.0]);
+                let mut cur_tab = self.prog_tab;
                 ctx.show_viewport_immediate(egui::ViewportId::from_hash_of("progress"), vb, |ui, _class| {
                     let r = ui.max_rect();
                     let p2 = ui.painter().clone();
                     let bar = Rect::from_min_size(r.min, Vec2::new(r.width(), crate::progress::CAPTION_H));
                     caption_behavior(ui, bar, true);
                     caption_act(ui.ctx(), bar);
-                    crate::progress::paint(ui.ctx(), &p2, r, &rec, &store, &pal, &met);
+                    let acts = crate::progress::paint(ui.ctx(), &p2, r, &rec, &store, &pal, &met, cur_tab);
+                    // the tabs are real: a click on one switches the page
+                    if let Some(pos) = ui.ctx().input(|i| i.pointer.interact_pos()) {
+                        if ui.ctx().input(|i| i.pointer.primary_clicked()) {
+                            for (rect, idx) in &acts {
+                                if rect.contains(pos) && *idx != cur_tab {
+                                    cur_tab = *idx;
+                                    ui.ctx().request_repaint();
+                                }
+                            }
+                        }
+                    }
                     if ui.ctx().input(|i| i.key_pressed(egui::Key::Escape))
                         || ui.ctx().input(|i| i.viewport().close_requested())
                     {
                         close = true;
                     }
                 });
+                self.prog_tab = cur_tab;
                 if close {
                     self.progress_open = None;
                 }
