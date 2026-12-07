@@ -245,7 +245,13 @@ pub struct Skin {
     store: Store,
     filter: Filter,
     sort: (Col, bool),
-    selected: Option<u64>,
+    /// every row the user has selected: a click picks one, Ctrl adds and
+    /// removes, a drag sweeps a range, Ctrl+A takes all
+    selected: Vec<u64>,
+    /// the row a sweep started on
+    sel_anchor: Option<usize>,
+    /// a sweep is in progress
+    drag_sel: bool,
     open_menu: Option<usize>,
     /// the open menu popup rect, so a press outside it can close the menu
     menu_popup: Option<egui::Rect>,
@@ -298,7 +304,9 @@ impl Skin {
             store,
             filter: Filter::All,
             sort: (Col::Added, true),
-            selected: None,
+            selected: Vec::new(),
+            sel_anchor: None,
+            drag_sel: false,
             open_menu: opts.open_menu,
             menu_popup: None,
             show_tree: true,
@@ -402,13 +410,28 @@ impl Skin {
             Hot::Tree(i) => {
                 if let Some(row) = self.tree_rows.get(i) {
                     self.filter = row.3;
-                    self.selected = None;
+                    self.selected.clear();
                 }
             }
             Hot::TreeClose => self.show_tree = false,
             Hot::Row(i) => {
                 let id = self.rows().get(i).map(|r| r.id);
-                self.selected = id;
+                let ctrl = ctx.input(|i| i.modifiers.command || i.modifiers.ctrl);
+                if ctrl {
+                    match self.selected.iter().position(|s| Some(*s) == id) {
+                        Some(at) => {
+                            self.selected.remove(at);
+                        }
+                        None => {
+                            if let Some(id) = id {
+                                self.selected.push(id);
+                            }
+                        }
+                    }
+                } else {
+                    self.selected = id.into_iter().collect();
+                }
+                self.sel_anchor = Some(i);
             }
             Hot::Header(i) => {
                 let col = COLS[i].0;
@@ -627,11 +650,46 @@ impl Skin {
             }
         }
 
+        // a sweep over the list: every row the pointer passes over is taken,
+        // and rows it comes back off are dropped again
+        let (down, pressed, released) = ctx.input(|i| {
+            (i.pointer.primary_down(), i.pointer.primary_pressed(), i.pointer.primary_released())
+        });
+        if let Some(pos) = ctx.input(|i| i.pointer.interact_pos()) {
+            let over_row = self
+                .hits
+                .iter()
+                .rev()
+                .find(|(r, h)| matches!(h, Hot::Row(_)) && r.contains(pos))
+                .and_then(|(_, h)| match h {
+                    Hot::Row(i) => Some(*i),
+                    _ => None,
+                });
+            if pressed && over_row.is_some() {
+                self.drag_sel = true;
+            }
+            if self.drag_sel {
+                if let Some(i) = over_row {
+                    let a = self.sel_anchor.unwrap_or(i);
+                    let (lo, hi) = if a <= i { (a, i) } else { (i, a) };
+                    let rows = self.rows();
+                    self.selected = rows.iter().skip(lo).take(hi - lo + 1).map(|r| r.id).collect();
+                }
+            }
+            if released || !down {
+                self.drag_sel = false;
+            }
+        }
+        // Ctrl+A takes the whole list
+        if ctx.input(|i| i.key_pressed(egui::Key::A) && (i.modifiers.command || i.modifiers.ctrl)) {
+            self.selected = self.rows().iter().map(|r| r.id).collect();
+        }
+
         // a double-click opens the progress window as its own window
         if let Some(h) = self.hot {
             if let Hot::Row(_) = h {
                 if ctx.input(|i| i.pointer.button_double_clicked(egui::PointerButton::Primary)) {
-                    self.progress_open = self.selected;
+                    self.progress_open = self.selected.last().copied();
                 }
             }
         }
@@ -1102,14 +1160,18 @@ impl Skin {
     /// rest, and they come back the moment there is something to act on.
     fn tb_enabled(&self, tb: Tb) -> bool {
         use crate::model::Status;
-        let sel = self.selected.and_then(|id| self.store.records.iter().find(|r| r.id == id)).map(|r| r.status);
+        let picked: Vec<Status> = self
+            .selected
+            .iter()
+            .filter_map(|id| self.store.records.iter().find(|r| r.id == *id).map(|r| r.status))
+            .collect();
         let queued = self.store.records.iter().any(|r| matches!(r.status, Status::Queued));
         let running = self.store.downloading() > 0;
         match tb {
-            Tb::Resume => sel.is_some_and(|s| matches!(s, Status::Paused | Status::Failed | Status::Queued)),
-            Tb::Stop => sel.is_some_and(|s| s.is_running() || matches!(s, Status::Queued)),
+            Tb::Resume => picked.iter().any(|s| matches!(s, Status::Paused | Status::Failed | Status::Queued)),
+            Tb::Stop => picked.iter().any(|s| s.is_running() || matches!(s, Status::Queued)),
             Tb::StopAll => running || queued,
-            Tb::Delete => sel.is_some(),
+            Tb::Delete => !picked.is_empty(),
             Tb::StopQueue => self.live.is_some() && (running || queued),
             _ => TOOLBAR.iter().find(|t| t.0 == tb).map(|t| t.2).unwrap_or(false),
         }
@@ -1289,7 +1351,7 @@ impl Skin {
                 break;
             }
             self.hits.push((row, Hot::Row(n)));
-            let chosen = self.selected == Some(rec.id);
+            let chosen = self.selected.contains(&rec.id);
             if chosen {
                 clip.rect_filled(row, CornerRadius::ZERO, pal.selection);
             } else if self.hot == Some(Hot::Row(n)) {
@@ -1429,14 +1491,19 @@ impl Skin {
             Cmd::AddToBrowser => crate::nativehost::add_to_browser(ctx),
             // A's own actions, on A's own manager: the list shows the result
             // on the next frame, because its snapshot is the truth
+            // the row actions go over every selected row
             Cmd::Resume => {
-                if let (Some(l), Some(id)) = (&self.live, self.selected) {
-                    l.start(id);
+                if let Some(l) = &self.live {
+                    for id in self.selected.clone() {
+                        l.start(id);
+                    }
                 }
             }
             Cmd::Stop => {
-                if let (Some(l), Some(id)) = (&self.live, self.selected) {
-                    l.pause(id);
+                if let Some(l) = &self.live {
+                    for id in self.selected.clone() {
+                        l.pause(id);
+                    }
                 }
             }
             Cmd::StopAll => {
@@ -1457,9 +1524,11 @@ impl Skin {
                 }
             }
             Cmd::Delete => {
-                if let (Some(l), Some(id)) = (&self.live, self.selected) {
-                    l.remove(id);
-                    self.selected = None;
+                if let Some(l) = &self.live {
+                    for id in self.selected.clone() {
+                        l.remove(id);
+                    }
+                    self.selected.clear();
                 }
             }
             Cmd::DeleteCompleted => {
