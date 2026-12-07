@@ -6,7 +6,7 @@
 
 **مدير تحميل لويندوز وأندرويد، بمحرك مكتوب بلغة Rust**
 
-[⬇️ تحميل أحدث إصدار](https://github.com/iomais/pakua-download/releases/latest) · [▶️ يوتيوب](https://www.youtube.com/@Pakua-Tech) · [فيسبوك](https://www.facebook.com/profile.php?id=61558130707674)
+[⬇️ تحميل أحدث إصدار](https://github.com/iomais/Pakua/releases/latest) · [▶️ يوتيوب](https://www.youtube.com/@Pakua-Tech) · [فيسبوك](https://www.facebook.com/profile.php?id=61558130707674)
 
 </div>
 
@@ -58,7 +58,7 @@
 
 ## 🚀 التثبيت
 
-1. افتح [صفحة الإصدارات الرسمية](https://github.com/iomais/pakua-download/releases/latest).
+1. افتح [صفحة الإصدارات الرسمية](https://github.com/iomais/Pakua/releases/latest).
 2. حمّل الملف المناسب لنظامك من الجدول.
 3. شغّله واتبع الخطوات.
 
@@ -133,20 +133,8 @@ Pakua/
 
 </div>
 
-## ❤️ دعم المشروع
-
-[PayPal](https://www.paypal.com/paypalme/pakua) · [InstaPay](https://ipn.eg/S/pakua/instapay/1pmCQ7)
-
 ## 📄 الرخصة
 
 **جميع الحقوق محفوظة © 2026 Pakua.** الاستخدام مجاني على أجهزتك، ولا يجوز نسخ الكود أو إعادة توزيع البرنامج أو تعديله ونشره دون إذن كتابي. التفاصيل في [LICENSE](LICENSE)، ومكونات الطرف الثالث في [THIRD-PARTY-NOTICES.txt](THIRD-PARTY-NOTICES.txt).
-
----
-
-<div align="center">
-
-برمجة **أحمد عزت**
-
-</div>
 
 </div>

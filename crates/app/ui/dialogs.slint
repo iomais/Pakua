@@ -3925,12 +3925,6 @@ export component AboutDialog inherits ThemedWindow {
             horizontal-alignment: center;
             color: Theme.muted;
         }
-        Text {
-            text: @tr("Coded by Pakua");
-            horizontal-alignment: center;
-            font-size: 13px * Theme.font-scale;
-            color: Theme.text;
-        }
         HRow {
             alignment: center;
             spacing: 10px;
@@ -3971,47 +3965,6 @@ export component AboutDialog inherits ThemedWindow {
             font-size: 12px * Theme.font-scale;
             font-weight: 700;
             color: Theme.text;
-        }
-        Text {
-            text: @tr("Like Pakua? You can support its development:");
-            horizontal-alignment: center;
-            font-size: 12px * Theme.font-scale;
-            color: Theme.muted;
-            wrap: word-wrap;
-        }
-        HRow {
-            alignment: center;
-            spacing: 10px;
-            Button {
-                text: @tr("Support with PayPal");
-                primary: true;
-                clicked => {
-                    root.open-link("https://www.paypal.com/paypalme/pakua");
-                }
-            }
-            Button {
-                text: @tr("Support with InstaPay");
-                primary: true;
-                clicked => {
-                    root.open-link("https://ipn.eg/S/pakua/instapay/1pmCQ7");
-                }
-            }
-        }
-        // InstaPay (Egypt): scan the code with the bank's app
-        HRow {
-            alignment: center;
-            Image {
-                source: @image-url("instapay-qr.png");
-                width: 120px;
-                height: 120px;
-            }
-        }
-        Text {
-            text: @tr("InstaPay: pakua@instapay (scan the code with your bank's app)");
-            horizontal-alignment: center;
-            font-size: 11px * Theme.font-scale;
-            color: Theme.muted;
-            wrap: word-wrap;
         }
         Rectangle {
             height: 6px;
@@ -4272,77 +4225,33 @@ export component ClipDialog inherits ThemedWindow {
     }
 }
 
-// Once after 50 finished downloads (then at most once a month): a small
-// word about supporting the free program. Nothing is locked behind it.
+// Once after 50 finished downloads: a short word about the program. Nothing
+// is locked behind it and nothing is asked for.
 export component SupportDialog inherits ThemedWindow {
     in property <bool> front;
     always-on-top: root.front;
-    title: @tr("Support Pakua");
-    preferred-width: 460px;
-    preferred-height: 250px;
-    min-width: 400px;
-    min-height: 230px;
+    title: @tr("About Pakua");
+    preferred-width: 420px;
+    preferred-height: 180px;
+    min-width: 380px;
+    min-height: 160px;
     callback open-link(string);
     callback close-window();
     VerticalLayout {
         padding: 16px;
         spacing: 12px;
-        GridLayout {
-            // a row that reads from right to left in Arabic (wrapped text needs a grid)
-            spacing: 14px;
-            Image {
-                col: Theme.rtl ? 1 : 0;
-                row: 0;
-                source: @image-url("icon.png");
-                width: 40px;
-                height: 40px;
-            }
-            VerticalLayout {
-                col: Theme.rtl ? 0 : 1;
-                row: 0;
-                spacing: 6px;
-                horizontal-stretch: 1;
-                Text {
-                    horizontal-alignment: Theme.rtl ? TextHorizontalAlignment.right : TextHorizontalAlignment.left;
-                    text: @tr("Did Pakua save you time?");
-                    font-size: 14px * Theme.font-scale;
-                    font-weight: 700;
-                    color: Theme.text;
-                }
-                Text {
-                    horizontal-alignment: Theme.rtl ? TextHorizontalAlignment.right : TextHorizontalAlignment.left;
-                    text: @tr("It is free and has no ads. If you like, you can support its development with any amount.");
-                    wrap: word-wrap;
-                    color: Theme.text;
-                    font-size: 12px * Theme.font-scale;
-                    vertical-stretch: 1;
-                }
-            }
+        Text {
+            text: @tr("Pakua is free and has no ads.");
+            color: Theme.text;
+            wrap: word-wrap;
         }
-        // an HRow already starts on the right in Arabic
+        Rectangle {
+            vertical-stretch: 1;
+        }
         HRow {
-            spacing: 8px;
+            alignment: end;
             Button {
-                text: @tr("Support with PayPal");
-                primary: true;
-                clicked => {
-                    root.open-link("https://www.paypal.com/paypalme/pakua");
-                    root.close-window();
-                }
-            }
-            Button {
-                text: @tr("Support with InstaPay");
-                primary: true;
-                clicked => {
-                    root.open-link("https://ipn.eg/S/pakua/instapay/1pmCQ7");
-                    root.close-window();
-                }
-            }
-            Rectangle {
-                horizontal-stretch: 1;
-            }
-            Button {
-                text: @tr("Not now");
+                text: @tr("OK");
                 clicked => {
                     root.close-window();
                 }
@@ -4423,51 +4332,6 @@ export component WhatsNewDialog inherits ThemedWindow {
                             horizontal-alignment: root.side;
                             horizontal-stretch: 1;
                         }
-                    }
-                }
-            }
-        }
-        // the program is free: a way to say thank you
-        Rectangle {
-            background: Theme.input-bg;
-            border-width: 1px;
-            border-color: Theme.line;
-            border-radius: 4px;
-            VerticalLayout {
-                padding: 12px;
-                spacing: 8px;
-                Text {
-                    text: @tr("Pakua is free and has no ads. If it helps you and you would like to support its development, you can send a gift with PayPal or InstaPay. Thank you!");
-                    color: Theme.text;
-                    wrap: word-wrap;
-                    horizontal-alignment: root.side;
-                }
-                // an HRow already starts on the right in Arabic
-                HRow {
-                    alignment: start;
-                    spacing: 12px;
-                    VerticalLayout {
-                        alignment: center;
-                        spacing: 8px;
-                        Button {
-                            text: @tr("Support with PayPal");
-                            primary: true;
-                            clicked => {
-                                root.open-link("https://www.paypal.com/paypalme/pakua");
-                            }
-                        }
-                        Button {
-                            text: @tr("Support with InstaPay");
-                            primary: true;
-                            clicked => {
-                                root.open-link("https://ipn.eg/S/pakua/instapay/1pmCQ7");
-                            }
-                        }
-                    }
-                    Image {
-                        source: @image-url("instapay-qr.png");
-                        width: 96px;
-                        height: 96px;
                     }
                 }
             }

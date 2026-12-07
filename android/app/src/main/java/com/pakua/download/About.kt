@@ -59,7 +59,6 @@ fun AboutScreen(onBack: () -> Unit) {
             }
             Text("Pakua", fontWeight = FontWeight.ExtraBold, fontSize = 24.sp, color = Ui.Ink)
             Text(L.t("version", Updater.current(ctx)), color = Ui.Muted, fontSize = 14.sp)
-            Text(L.t("coded_by"), color = Ui.Ink, fontWeight = FontWeight.Bold, fontSize = 16.sp)
 
             Spacer(Modifier.height(4.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -83,11 +82,7 @@ fun AboutScreen(onBack: () -> Unit) {
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 Text("❤️ " + L.t("support_text"), color = Ui.Ink, fontWeight = FontWeight.Bold, fontSize = 15.sp, textAlign = TextAlign.Center)
-                LinkButton(L.t("support_paypal"), Color(0xFF003087), Modifier.fillMaxWidth()) {
-                    open("https://www.paypal.com/paypalme/pakua")
                 }
-                LinkButton(L.t("support_instapay"), Ui.Violet, Modifier.fillMaxWidth()) {
-                    open("https://ipn.eg/S/pakua/instapay/1pmCQ7")
                 }
             }
             Spacer(Modifier.height(6.dp))

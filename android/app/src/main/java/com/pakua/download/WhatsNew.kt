@@ -146,9 +146,6 @@ fun WhatsNewDialog() {
                 ) {
                     Text("❤️", fontSize = 26.sp)
                     Text(L.t("sup_title"), fontWeight = FontWeight.ExtraBold, fontSize = 17.sp, color = Ui.Ink, textAlign = TextAlign.Center)
-                    Text(L.t("sup_text"), color = Ui.Label, fontSize = 13.sp, textAlign = TextAlign.Center)
-                    PayButton(L.t("support_paypal"), Color(0xFF003087)) { open("https://www.paypal.com/paypalme/pakua") }
-                    PayButton(L.t("support_instapay"), Ui.Violet) { open("https://ipn.eg/S/pakua/instapay/1pmCQ7") }
                 }
             }
             Box(

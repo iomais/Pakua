@@ -1510,8 +1510,6 @@ msgstr "Klasör yolunu kopyala"
 msgid "Version {}"
 msgstr "Sürüm {}"
 
-msgid "Coded by Pakua"
-msgstr "Kodlayan: Pakua"
 
 msgid "Official download page (GitHub)"
 msgstr "Resmî indirme sayfası (GitHub)"
@@ -1525,14 +1523,8 @@ msgstr "© Pakua Tech – Tüm hakları saklıdır"
 msgid "Like Pakua? You can support its development:"
 msgstr "Pakua'u beğendiniz mi? Geliştirilmesine destek olabilirsiniz:"
 
-msgid "Support with PayPal"
-msgstr "PayPal ile destek ol"
 
-msgid "Support with InstaPay"
-msgstr "InstaPay ile destekle"
 
-msgid "InstaPay: pakua@instapay (scan the code with your bank's app)"
-msgstr "InstaPay: pakua@instapay (kodu bankanızın uygulamasıyla tarayın)"
 
 msgid "Download a part of a video"
 msgstr "Bir videonun bir kısmını indir"
@@ -1600,8 +1592,6 @@ msgstr "Şimdi değil"
 msgid "What's new in Pakua"
 msgstr "Pakua’da yenilikler"
 
-msgid "Pakua is free and has no ads. If it helps you and you would like to support its development, you can send a gift with PayPal or InstaPay. Thank you!"
-msgstr "Pakua ücretsiz ve reklamsızdır. İşinize yarıyorsa ve gelişimini desteklemek isterseniz PayPal veya InstaPay ile bağış gönderebilirsiniz. Teşekkürler!"
 
 msgid "Hide"
 msgstr "Gizle"

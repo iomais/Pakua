@@ -1510,8 +1510,6 @@ msgstr "Копировать путь к папке"
 msgid "Version {}"
 msgstr "Версия {}"
 
-msgid "Coded by Pakua"
-msgstr "Автор: Pakua"
 
 msgid "Official download page (GitHub)"
 msgstr "Официальная страница загрузки (GitHub)"
@@ -1525,14 +1523,8 @@ msgstr "© Pakua Tech – Все права защищены"
 msgid "Like Pakua? You can support its development:"
 msgstr "Нравится Pakua? Вы можете поддержать разработку:"
 
-msgid "Support with PayPal"
-msgstr "Поддержать через PayPal"
 
-msgid "Support with InstaPay"
-msgstr "Поддержать через InstaPay"
 
-msgid "InstaPay: pakua@instapay (scan the code with your bank's app)"
-msgstr "InstaPay: pakua@instapay (отсканируйте код приложением банка)"
 
 msgid "Download a part of a video"
 msgstr "Скачать часть видео"
@@ -1600,8 +1592,6 @@ msgstr "Не сейчас"
 msgid "What's new in Pakua"
 msgstr "Что нового в Pakua"
 
-msgid "Pakua is free and has no ads. If it helps you and you would like to support its development, you can send a gift with PayPal or InstaPay. Thank you!"
-msgstr "Pakua бесплатный и без рекламы. Если он вам полезен и вы хотите поддержать разработку, можно отправить подарок через PayPal или InstaPay. Спасибо!"
 
 msgid "Hide"
 msgstr "Скрыть"
