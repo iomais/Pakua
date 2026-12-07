@@ -85,7 +85,14 @@ File types is built: the scrolling extension list with its Default button, the
 no-auto sites list with its Default button, the Edit list... button and the
 size field.
 
-Still to build: Connection, Remote.
+Connection is built: the max-connections row with its spinner, the exceptions
+table with New / Delete / Edit, the Download limits box and the DNS combo with
+its greyed Settings... button.
+
+Remote control is built: the top box, Listen on and Port, the Status group,
+the Paired devices table and the greyed Pair a device... / Remove buttons.
+
+All twelve of B's Options pages are now drawn.
 (Connection has no screenshot from him yet, so it waits.)
 
 Where A has nothing behind a control, the page says so instead of pretending:

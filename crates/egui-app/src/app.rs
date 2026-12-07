@@ -963,6 +963,10 @@ impl Skin {
                         crate::options::Act::Info(msg) => Skin::info_box("Pakua Download - Options", msg),
                         crate::options::Act::RegRadio(i) => st.reg_system = i == 0,
                         crate::options::Act::SitesRadio(i) => st.sites_cookie = i.min(1),
+                        crate::options::Act::ConnAllow => st.conn_allow = !st.conn_allow,
+                        crate::options::Act::ConnLimits => st.conn_limits = !st.conn_limits,
+                        crate::options::Act::ConnWarn => st.conn_warn = !st.conn_warn,
+                        crate::options::Act::RemoteOn => st.remote_on = !st.remote_on,
                         crate::options::Act::ProxyTop => st.proxy_top = !st.proxy_top,
                         crate::options::Act::ProxyRadio(i) => st.proxy_radio = i.min(3),
                         crate::options::Act::ProxyProto(i) => {
@@ -999,6 +1003,8 @@ impl Skin {
                                 4 => st.arch_combo = i.min(crate::options::ARCHIVE_DEST.len() - 1),
                                 5 => st.sites_browser = i.min(crate::options::BROWSERS.len() - 1),
                                 6 => st.adapter = i.min(crate::options::ADAPTERS.len() - 1),
+                                7 => st.dns = i.min(crate::options::DNS.len() - 1),
+                                8 => st.remote_listen = i.min(crate::options::LISTEN.len() - 1),
                                 _ => {}
                             }
                             st.combo_open = None;

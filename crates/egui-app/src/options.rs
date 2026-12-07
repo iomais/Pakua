@@ -37,6 +37,7 @@ pub const PROXY: usize = 0;
 pub const FILETYPES: usize = 7;
 pub const SITES: usize = 1;
 pub const CONNECTION: usize = 10;
+pub const REMOTE: usize = 11;
 pub const ACCOUNTS: usize = 2;
 pub const SOUNDS: usize = 3;
 pub const REGIONAL: usize = 4;
@@ -80,6 +81,14 @@ pub struct State {
     pub proxy_proto: [bool; 3],
     pub adapter: usize,
     pub pasv: bool,
+    /// Connection: the "allow more than 32" box, the limits box and its warning
+    pub conn_allow: bool,
+    pub conn_limits: bool,
+    pub conn_warn: bool,
+    pub dns: usize,
+    /// Remote control: the top box and the listen-on combo
+    pub remote_on: bool,
+    pub remote_listen: usize,
     pub arch_combo: usize,
     /// which combo on the page has its list open, if any
     pub combo_open: Option<usize>,
@@ -113,6 +122,12 @@ impl Default for State {
             proxy_proto: [false, false, false],
             adapter: 0,
             pasv: true,
+            conn_allow: false,
+            conn_limits: false,
+            conn_warn: true,
+            dns: 0,
+            remote_on: false,
+            remote_listen: 0,
             arch_combo: 0,
             combo_open: None,
         }
@@ -144,6 +159,12 @@ pub const ARCHIVE_DEST: [&str; 3] = [
 
 /// The browsers B lists, in B's order.
 pub const BROWSERS: [&str; 6] = ["Apple Safari", "Brave Browser", "Floorp", "Google Chrome", "Microsoft Edge", "Mozilla Firefox"];
+
+/// B's DNS choices, in B's order.
+pub const DNS: [&str; 3] = ["The system's DNS", "A DNS of my choosing", "No DNS (IP addresses only)"];
+
+/// B's Remote control choices, in B's order.
+pub const LISTEN: [&str; 3] = ["Every local network address", "This computer only (127.0.0.1)", "One address I type in"];
 
 /// B's network adapter choices, in B's order.
 pub const ADAPTERS: [&str; 3] = ["Any (the system chooses)", "The adapter Windows prefers", "The adapter the download started on"];
@@ -197,6 +218,8 @@ enum Glyph {
     Key,
     Shield,
     Doc,
+    Net,
+    Phone,
 }
 
 fn head(ctx: &egui::Context, p: &Painter, page: &Rect, pal: &Palette, met: &Metrics, title: &str, glyph: Glyph) -> f32 {
@@ -262,6 +285,25 @@ fn head(ctx: &egui::Context, p: &Painter, page: &Rect, pal: &Palette, met: &Metr
             p.line_segment([Pos2::new(r.right() - 6.0, r.top() + 6.0), Pos2::new(r.right(), r.top() + 6.0)], Stroke::new(1.6, pal.accent));
             p.line_segment([Pos2::new(r.center().x, r.center().y - 3.0), Pos2::new(r.center().x, r.center().y + 6.0)], Stroke::new(1.6, pal.accent));
             p.line_segment([Pos2::new(r.center().x - 4.0, r.center().y + 2.0), Pos2::new(r.center().x + 4.0, r.center().y + 2.0)], Stroke::new(1.6, pal.accent));
+        }
+        Glyph::Net => {
+            // three boxes joined by lines, the shape B puts on its Connection page
+            let boxes = [
+                Rect::from_center_size(Pos2::new(c.x, c.y - 8.0), Vec2::new(9.0, 7.0)),
+                Rect::from_center_size(Pos2::new(c.x - 8.0, c.y + 7.0), Vec2::new(9.0, 7.0)),
+                Rect::from_center_size(Pos2::new(c.x + 8.0, c.y + 7.0), Vec2::new(9.0, 7.0)),
+            ];
+            for b in boxes {
+                p.rect_stroke(b, CornerRadius::same(1), Stroke::new(1.4, pal.accent), StrokeKind::Inside);
+            }
+            p.line_segment([Pos2::new(c.x, c.y - 4.5), Pos2::new(c.x, c.y + 3.5)], Stroke::new(1.3, pal.accent));
+            p.line_segment([Pos2::new(c.x - 8.0, c.y + 3.5), Pos2::new(c.x + 8.0, c.y + 3.5)], Stroke::new(1.3, pal.accent));
+            p.line_segment([Pos2::new(c.x - 8.0, c.y + 3.5), Pos2::new(c.x - 8.0, c.y + 3.5)], Stroke::new(1.3, pal.accent));
+        }
+        Glyph::Phone => {
+            let r = Rect::from_center_size(c, Vec2::new(13.0, 21.0));
+            p.rect_stroke(r, CornerRadius::same(2), Stroke::new(1.6, pal.accent), StrokeKind::Inside);
+            p.line_segment([Pos2::new(r.center().x - 2.0, r.bottom() - 2.5), Pos2::new(r.center().x + 2.0, r.bottom() - 2.5)], Stroke::new(1.4, pal.accent));
         }
         Glyph::Globe | Glyph::Folder => {}
     }
@@ -384,6 +426,12 @@ pub fn paint(
     }
     if st.page == SAVE_TO {
         return page_save_to(ctx, p, &page, pal, met, st, hits);
+    }
+    if st.page == CONNECTION {
+        return page_connection(ctx, p, &page, pal, met, st, hits);
+    }
+    if st.page == REMOTE {
+        return page_remote(ctx, p, &page, pal, met, st, hits);
     }
     if st.page == PROXY {
         return page_proxy(ctx, p, &page, pal, met, st, hits);
@@ -578,6 +626,12 @@ pub enum Act {
     AcctCheck(usize),
     /// a radio on the Sites Logins page: 0 off, 1 from browser
     SitesRadio(usize),
+    /// Connection: the "allow more than 32" box, the limits box, its warning
+    ConnAllow,
+    ConnLimits,
+    ConnWarn,
+    /// Remote control: its top box
+    RemoteOn,
     /// Proxy / Socks: the top box, a radio, a protocol box, the PASV box
     ProxyTop,
     ProxyRadio(usize),
@@ -1437,4 +1491,191 @@ fn list_box_lines(ctx: &egui::Context, met: &Metrics, text: &str, max_w: f32) ->
         out.push(line);
     }
     out
+}
+
+/// A small spinner field: the number and the two arrows down its right edge.
+fn spinner(ctx: &egui::Context, p: &Painter, r: Rect, value: &str, enabled: bool, pal: &Palette, met: &Metrics) {
+    field_like(p, r, pal);
+    text_at(ctx, p, Pos2::new(r.left() + 6.0, r.center().y - 7.0), value, met.font_ui, if enabled { pal.text } else { pal.text_disabled }, false);
+    let ax = r.right() - 12.0;
+    let c = if enabled { pal.text } else { pal.text_disabled };
+    p.line_segment([Pos2::new(ax - 3.0, r.center().y - 3.0), Pos2::new(ax + 1.0, r.center().y - 7.0)], Stroke::new(1.2, c));
+    p.line_segment([Pos2::new(ax + 1.0, r.center().y - 7.0), Pos2::new(ax + 5.0, r.center().y - 3.0)], Stroke::new(1.2, c));
+    p.line_segment([Pos2::new(ax - 3.0, r.center().y + 3.0), Pos2::new(ax + 1.0, r.center().y + 7.0)], Stroke::new(1.2, c));
+    p.line_segment([Pos2::new(ax + 1.0, r.center().y + 7.0), Pos2::new(ax + 5.0, r.center().y + 3.0)], Stroke::new(1.2, c));
+}
+
+/// B's Connection page: "Connections and Limits".
+fn page_connection(
+    ctx: &egui::Context,
+    p: &Painter,
+    page: &Rect,
+    pal: &Palette,
+    met: &Metrics,
+    st: &State,
+    mut hits: Vec<(Rect, Act)>,
+) -> Vec<(Rect, Act)> {
+    let y0 = head(ctx, p, page, pal, met, "Connections and Limits", Glyph::Net);
+    let bx = page.left() + 22.0;
+    let inner = page.right() - 22.0;
+    let mut y = y0 + 4.0;
+
+    text_at(ctx, p, Pos2::new(bx, y), "Max. connections number", met.font_ui, pal.text, false);
+    y += 20.0;
+    let label = "Default max. conn. number";
+    text_at(ctx, p, Pos2::new(bx + 46.0, y + 3.0), label, met.font_ui, pal.text, false);
+    let lw = galley(ctx, label, met.font_ui, false).size().x;
+    let spin = Rect::from_min_size(Pos2::new(bx + 46.0 + lw + 8.0, y), Vec2::new(64.0, 21.0));
+    spinner(ctx, p, spin, "8", true, pal, met);
+    hits.push((spin, Act::Info("Max. connections: Program A opens 8 connections for each download. This build does not change it yet.")));
+    y += 28.0;
+    let boxr = Rect::from_min_size(Pos2::new(bx + 22.0, y + 1.0), Vec2::splat(13.0));
+    checkbox(p, boxr, st.conn_allow, true, pal);
+    text_at(ctx, p, Pos2::new(boxr.right() + 8.0, y), "Allow more than 32 connections", met.font_ui, pal.text, false);
+    hits.push((Rect::from_min_size(Pos2::new(bx + 20.0, y - 2.0), Vec2::new(inner - bx - 20.0, 18.0)), Act::ConnAllow));
+    y += 26.0;
+    sep(p, page, y);
+    y += 6.0;
+
+    text_at(ctx, p, Pos2::new(bx, y), "Exceptions:", met.font_ui, pal.text, false);
+    y += 18.0;
+    let table = Rect::from_min_max(Pos2::new(bx, y), Pos2::new(inner - 100.0, y + 78.0));
+    p.rect_filled(table, CornerRadius::ZERO, Color32::WHITE);
+    p.rect_stroke(table, CornerRadius::ZERO, Stroke::new(1.0, Color32::from_rgb(0xa0, 0xa0, 0xa0)), StrokeKind::Inside);
+    let head_h = 18.0;
+    p.line_segment([Pos2::new(table.left(), table.top() + head_h), Pos2::new(table.right(), table.top() + head_h)], Stroke::new(1.0, Color32::from_rgb(0xc0, 0xc0, 0xc0)));
+    let split = table.left() + table.width() * 0.62;
+    p.line_segment([Pos2::new(split, table.top()), Pos2::new(split, table.bottom())], Stroke::new(1.0, Color32::from_rgb(0xc0, 0xc0, 0xc0)));
+    text_at(ctx, p, Pos2::new(table.left() + 6.0, table.top() + 3.0), "Server", met.font_ui, pal.text, false);
+    text_at(ctx, p, Pos2::new(split + 6.0, table.top() + 3.0), "Number", met.font_ui, pal.text, false);
+    let mut by = table.top() + 6.0;
+    for label in ["New", "Delete", "Edit"] {
+        let b = Rect::from_min_size(Pos2::new(inner - 76.0, by), Vec2::new(76.0, 21.0));
+        if label == "New" {
+            button(ctx, p, b, label, false, pal, met);
+            hits.push((b, Act::Info("Exceptions: Program A has no per-server connection list yet.")));
+        } else {
+            button_off(ctx, p, b, label, pal, met);
+        }
+        by += 25.0;
+    }
+    y = table.bottom() + 10.0;
+    sep(p, page, y);
+    y += 8.0;
+
+    let boxr = Rect::from_min_size(Pos2::new(bx, y + 1.0), Vec2::splat(13.0));
+    checkbox(p, boxr, st.conn_limits, true, pal);
+    text_at(ctx, p, Pos2::new(boxr.right() + 8.0, y), "Download limits", met.font_ui, pal.text, false);
+    hits.push((Rect::from_min_size(Pos2::new(bx, y - 2.0), Vec2::new(inner - bx, 18.0)), Act::ConnLimits));
+    y += 24.0;
+    let on = st.conn_limits;
+    let l1 = "Download no more than";
+    let l1w = galley(ctx, l1, met.font_ui, false).size().x;
+    text_at(ctx, p, Pos2::new(bx + 46.0, y + 3.0), l1, met.font_ui, if on { pal.text } else { pal.text_disabled }, false);
+    let f1 = Rect::from_min_size(Pos2::new(bx + 46.0 + l1w + 8.0, y), Vec2::new(52.0, 21.0));
+    field_like(p, f1, pal);
+    text_at(ctx, p, Pos2::new(f1.left() + 6.0, f1.center().y - 7.0), "200", met.font_ui, if on { pal.text } else { pal.text_disabled }, false);
+    text_at(ctx, p, Pos2::new(f1.right() + 6.0, f1.center().y - 7.0), "MBytes", met.font_ui, if on { pal.text } else { pal.text_disabled }, false);
+    y += 24.0;
+    let l2 = "every";
+    text_at(ctx, p, Pos2::new(bx + 46.0 + l1w - 20.0, y + 3.0), l2, met.font_ui, if on { pal.text } else { pal.text_disabled }, false);
+    let l2w = galley(ctx, l2, met.font_ui, false).size().x;
+    let f2 = Rect::from_min_size(Pos2::new(bx + 46.0 + l1w - 20.0 + l2w + 8.0, y), Vec2::new(44.0, 21.0));
+    field_like(p, f2, pal);
+    text_at(ctx, p, Pos2::new(f2.left() + 6.0, f2.center().y - 7.0), "5", met.font_ui, if on { pal.text } else { pal.text_disabled }, false);
+    text_at(ctx, p, Pos2::new(f2.right() + 6.0, f2.center().y - 7.0), "hours", met.font_ui, if on { pal.text } else { pal.text_disabled }, false);
+    y += 26.0;
+    let boxr = Rect::from_min_size(Pos2::new(bx + 46.0, y + 1.0), Vec2::splat(13.0));
+    checkbox(p, boxr, st.conn_warn, on, pal);
+    text_at(ctx, p, Pos2::new(boxr.right() + 8.0, y), "Show warning before stopping downloads", met.font_ui, if on { pal.text } else { pal.text_disabled }, false);
+    if on {
+        hits.push((Rect::from_min_size(Pos2::new(bx + 44.0, y - 2.0), Vec2::new(inner - bx - 44.0, 18.0)), Act::ConnWarn));
+    }
+    y += 30.0;
+
+    text_at(ctx, p, Pos2::new(bx, y + 4.0), "DNS:", met.font_ui, pal.text, false);
+    let combo = Rect::from_min_size(Pos2::new(bx + 40.0, y), Vec2::new(190.0, 21.0));
+    dropdown(ctx, p, pal, met, &mut hits, page, combo, &DNS, st.dns, 7, st.combo_open, true);
+    let set = Rect::from_min_size(Pos2::new(combo.right() + 10.0, y), Vec2::new(80.0, 21.0));
+    button_off(ctx, p, set, "Settings…", pal, met);
+
+    bottom_buttons(ctx, p, page, pal, met, &mut hits);
+    hits
+}
+
+/// B's Remote control page.
+fn page_remote(
+    ctx: &egui::Context,
+    p: &Painter,
+    page: &Rect,
+    pal: &Palette,
+    met: &Metrics,
+    st: &State,
+    mut hits: Vec<(Rect, Act)>,
+) -> Vec<(Rect, Act)> {
+    let y0 = head(ctx, p, page, pal, met, "Remote control", Glyph::Phone);
+    let bx = page.left() + 22.0;
+    let inner = page.right() - 22.0;
+    let mut y = y0 + 2.0;
+
+    let boxr = Rect::from_min_size(Pos2::new(bx, y + 1.0), Vec2::splat(13.0));
+    checkbox(p, boxr, st.remote_on, true, pal);
+    text_at(ctx, p, Pos2::new(boxr.right() + 8.0, y), "Let phones and computers on the local network control Pakua Download", met.font_ui, pal.text, false);
+    hits.push((Rect::from_min_size(Pos2::new(bx, y - 2.0), Vec2::new(inner - bx, 18.0)), Act::RemoteOn));
+    y += 26.0;
+
+    let on = st.remote_on;
+    text_at(ctx, p, Pos2::new(bx, y + 4.0), "Listen on:", met.font_ui, if on { pal.text } else { pal.text_disabled }, false);
+    let combo = Rect::from_min_size(Pos2::new(bx + 80.0, y), Vec2::new(190.0, 21.0));
+    dropdown(ctx, p, pal, met, &mut hits, page, combo, &LISTEN, st.remote_listen, 8, st.combo_open, on);
+    y += 28.0;
+    text_at(ctx, p, Pos2::new(bx, y + 4.0), "Port:", met.font_ui, if on { pal.text } else { pal.text_disabled }, false);
+    let spin = Rect::from_min_size(Pos2::new(bx + 80.0, y), Vec2::new(76.0, 21.0));
+    spinner(ctx, p, spin, "8463", on, pal, met);
+    y += 30.0;
+
+    let grp = Rect::from_min_max(Pos2::new(bx, y), Pos2::new(inner, y + 92.0));
+    p.rect_stroke(grp, CornerRadius::ZERO, Stroke::new(1.0, Color32::from_rgb(0xd0, 0xd0, 0xd0)), StrokeKind::Inside);
+    let title = "Status";
+    let gl = galley(ctx, title, met.font_ui, false);
+    p.rect_filled(Rect::from_min_size(Pos2::new(grp.left() + 6.0, grp.top() - 7.0), Vec2::new(gl.size().x + 4.0, 13.0)), CornerRadius::ZERO, Color32::WHITE);
+    text_at(ctx, p, Pos2::new(grp.left() + 8.0, grp.top() - 8.0), title, met.font_ui, pal.text, false);
+    text_at(ctx, p, Pos2::new(grp.left() + 8.0, grp.top() + 8.0), "Off: nothing on the network can reach Pakua Download.", met.font_ui, pal.text, false);
+    y = grp.bottom() + 12.0;
+
+    text_at(ctx, p, Pos2::new(bx, y), "Paired devices:", met.font_ui, pal.text, false);
+    y += 18.0;
+    let table = Rect::from_min_max(Pos2::new(bx, y), Pos2::new(inner, y + 84.0));
+    p.rect_filled(table, CornerRadius::ZERO, Color32::WHITE);
+    p.rect_stroke(table, CornerRadius::ZERO, Stroke::new(1.0, Color32::from_rgb(0xa0, 0xa0, 0xa0)), StrokeKind::Inside);
+    let head_h = 18.0;
+    p.line_segment([Pos2::new(table.left(), table.top() + head_h), Pos2::new(table.right(), table.top() + head_h)], Stroke::new(1.0, Color32::from_rgb(0xc0, 0xc0, 0xc0)));
+    for (fx, label) in [(0.0, "Device"), (0.32, "Paired"), (0.6, "Last seen")] {
+        let x = table.left() + table.width() * fx;
+        if fx > 0.0 {
+            p.line_segment([Pos2::new(x, table.top()), Pos2::new(x, table.bottom())], Stroke::new(1.0, Color32::from_rgb(0xc0, 0xc0, 0xc0)));
+        }
+        text_at(ctx, p, Pos2::new(x + 6.0, table.top() + 3.0), label, met.font_ui, pal.text, false);
+    }
+    let track = Rect::from_min_max(Pos2::new(table.right() - 14.0, table.top() + 2.0), Pos2::new(table.right() - 2.0, table.bottom() - 2.0));
+    p.rect_filled(track, CornerRadius::same(1), Color32::from_rgb(0xf0, 0xf0, 0xf0));
+    y = table.bottom() + 8.0;
+
+    let pair = Rect::from_min_size(Pos2::new(bx, y), Vec2::new(96.0, 21.0));
+    button_off(ctx, p, pair, "Pair a device…", pal, met);
+    let rem = Rect::from_min_size(Pos2::new(pair.right() + 8.0, y), Vec2::new(74.0, 21.0));
+    button_off(ctx, p, rem, "Remove", pal, met);
+    y += 28.0;
+    for line in wrap(
+        ctx,
+        "Only paired devices see or change anything. The first time, the phone's browser warns about Pakua Download's own certificate: its fingerprint is the one above.",
+        met,
+        inner - bx,
+    ) {
+        text_at(ctx, p, Pos2::new(bx, y), &line, met.font_ui, pal.text, false);
+        y += 15.0;
+    }
+
+    bottom_buttons(ctx, p, page, pal, met, &mut hits);
+    hits
 }
