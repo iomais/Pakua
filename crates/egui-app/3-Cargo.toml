@@ -1,0 +1,56 @@
+[package]
+name = "pakua"
+version = "0.1.12"
+license-file.workspace = true
+edition = "2021"
+description = "Prototype: Program B's (IDM-classic) egui look over Program A's download model"
+
+[[bin]]
+name = "pakua"
+path = "src/main.rs"
+
+[[bin]]
+name = "pakua-host"
+path = "src/bin/host.rs"
+
+[dependencies]
+eframe = { version = "0.38", default-features = false, features = ["glow", "default_fonts", "x11", "wayland"] }
+egui = "0.38"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+chrono = { version = "0.4", features = ["serde"] }
+tiny_http = "0.12"
+# the helper signs its requests the way the engine does (HMAC-SHA256)
+ring = "0.17"
+image = { version = "0.25", default-features = false, features = ["png"] }
+
+# The Windows build runs on Program A's real engine (crate `swiftget-engine`
+# in A's workspace). The path is relative to this crate, which is meant to sit
+# at `crates/egui-app` inside A. Non-Windows builds skip it: native-tls needs
+# OpenSSL headers that this Linux box does not have.
+[target.'cfg(windows)'.dependencies]
+swiftget-engine = { path = "../engine", optional = true }
+tokio = { version = "1", features = ["rt-multi-thread"], optional = true }
+# the Add Torrent file picker: the same dialog crate Program A uses
+rfd = "0.15"
+
+# The exe's own icon (build.rs): the same crate Program A's Pakua.exe uses
+# to put the icon in its resource section.
+[build-dependencies]
+winresource = "0.1"
+
+[features]
+# Run on Program A's real engine (its `Manager`). Needs this crate to sit at
+# `crates/egui-app` inside A, and a Windows target: the engine pulls native-tls,
+# which needs OpenSSL headers on Linux. Without the feature the list comes from
+# the mirrored model in `model.rs` and every screen still renders.
+engine = ["dep:swiftget-engine", "dep:tokio"]
+
+# A Windows cross-build from this box has to fit inside a few minutes of
+# compiler time per step; opt-level 1 keeps that honest and the binary small.
+[profile.release]
+opt-level = 1
+codegen-units = 16
+debug = false
+strip = "none"  # stripping during the link overruns the build window; the exe is stripped after
+panic = "abort"
