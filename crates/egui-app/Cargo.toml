@@ -34,6 +34,11 @@ tokio = { version = "1", features = ["rt-multi-thread"], optional = true }
 # the Add Torrent file picker: the same dialog crate Program A uses
 rfd = "0.15"
 
+# The exe's own icon (build.rs): the same crate Program A's Pakua.exe uses
+# to put the icon in its resource section.
+[build-dependencies]
+winresource = "0.1"
+
 [features]
 # Run on Program A's real engine (its `Manager`). Needs this crate to sit at
 # `crates/egui-app` inside A, and a Windows target: the engine pulls native-tls,
